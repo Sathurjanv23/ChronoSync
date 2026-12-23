@@ -28,14 +28,23 @@ export class ActiveAttendanceResponseDto {
   @ApiProperty({ example: 30 })
   completedBreakMinutes!: number;
 
+  @ApiProperty({ example: 1800000 })
+  completedBreakMilliseconds!: number;
+
   @ApiProperty({ example: '2026-12-23T07:30:00.000Z' })
   asOf!: string;
 
   @ApiProperty({ example: 240 })
   provisionalElapsedMinutes!: number;
 
+  @ApiProperty({ example: 14400000 })
+  provisionalElapsedMilliseconds!: number;
+
   @ApiProperty({ example: 210 })
   provisionalNetMinutes!: number;
+
+  @ApiProperty({ example: 12600000 })
+  provisionalNetMilliseconds!: number;
 
   @ApiProperty({ example: false })
   missingClockOutWarning!: boolean;
