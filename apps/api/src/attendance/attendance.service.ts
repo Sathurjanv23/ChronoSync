@@ -211,6 +211,11 @@ export class AttendanceService {
             },
           });
 
+          await tx.attendanceSession.update({
+            where: { id: session.id },
+            data: { version: { increment: 1 } },
+          });
+
           await tx.auditEvent.create({
             data: {
               actorId: employeeId,
@@ -264,6 +269,11 @@ export class AttendanceService {
           const closedBreak = await tx.break.update({
             where: { id: openBreak.id },
             data: { end: now },
+          });
+
+          await tx.attendanceSession.update({
+            where: { id: session.id },
+            data: { version: { increment: 1 } },
           });
 
           await tx.auditEvent.create({
