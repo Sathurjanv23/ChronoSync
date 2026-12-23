@@ -1,0 +1,115 @@
+import { PrismaClient } from '@prisma/client';
+import { DateTime } from 'luxon';
+import { DEMO_TIMEZONE, runSeed } from './seed';
+
+const DEFAULT_TEST_DB_URL =
+  'postgresql://chronosync:chronosync@localhost:5432/chronosync_test?schema=public';
+
+function getTestDatabaseUrl(): string {
+  const url = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DB_URL;
+  const parsed = new URL(url);
+  const dbName = parsed.pathname.replace(/^\//, '');
+  if (!dbName.endsWith('_test')) {
+    throw new Error(
+      `Refusing to reset non-test database "${dbName}". TEST_DATABASE_URL must target a *_test database.`,
+    );
+  }
+  return url;
+}
+
+async function main(): Promise<void> {
+  const testDbUrl = getTestDatabaseUrl();
+  process.env.DATABASE_URL = testDbUrl;
+
+  const prisma = new PrismaClient({
+    datasources: { db: { url: testDbUrl } },
+  });
+
+  try {
+    await prisma.$executeRawUnsafe(
+      'TRUNCATE TABLE "AuditEvent", "CorrectionRequest", "Break", "AttendanceSession", "Employee", "Team" RESTART IDENTITY CASCADE',
+    );
+    await runSeed(prisma);
+
+    // Add a deterministic completed 0-minute session for dinesh.idle so WEB-13 & WEB-14
+    // have both a completed 0-minute session and an eligible completed session to correct.
+    const dinesh = await prisma.employee.findUniqueOrThrow({
+      where: { email: 'dinesh.idle@chronosync.demo' },
+    });
+
+    const zeroInstant = DateTime.fromISO('2026-12-10T09:00:00', { zone: DEMO_TIMEZONE })
+      .toUTC()
+      .toJSDate();
+
+    await prisma.attendanceSession.create({
+      data: {
+        employeeId: dinesh.id,
+        originalStart: zeroInstant,
+        originalEnd: zeroInstant,
+        currentStart: zeroInstant,
+        currentEnd: zeroInstant,
+        version: 1,
+      },
+    });
+
+    const completedStart = DateTime.fromISO('2026-12-12T09:00:00', { zone: DEMO_TIMEZONE })
+      .toUTC()
+      .toJSDate();
+    const completedEnd = DateTime.fromISO('2026-12-12T17:00:00', { zone: DEMO_TIMEZONE })
+      .toUTC()
+      .toJSDate();
+
+    const dineshSession = await prisma.attendanceSession.create({
+      data: {
+        employeeId: dinesh.id,
+        originalStart: completedStart,
+        originalEnd: completedEnd,
+        currentStart: completedStart,
+        currentEnd: completedEnd,
+        version: 1,
+      },
+    });
+
+    await prisma.auditEvent.create({
+      data: {
+        actorId: dinesh.id,
+        sessionId: dineshSession.id,
+        action: 'CLOCK_IN',
+        after: {
+          originalStart: completedStart.toISOString(),
+          currentStart: completedStart.toISOString(),
+          version: 1,
+        },
+      },
+    });
+
+    const kasun = await prisma.employee.findUniqueOrThrow({
+      where: { email: 'kasun.emp@chronosync.demo' },
+    });
+    const kasunOpen = await prisma.attendanceSession.findFirst({
+      where: { employeeId: kasun.id, currentEnd: null },
+    });
+    if (!kasunOpen) {
+      const overdueStart = DateTime.fromISO('2026-12-20T09:00:00', { zone: DEMO_TIMEZONE })
+        .toUTC()
+        .toJSDate();
+      await prisma.attendanceSession.create({
+        data: {
+          employeeId: kasun.id,
+          originalStart: overdueStart,
+          originalEnd: null,
+          currentStart: overdueStart,
+          currentEnd: null,
+          version: 1,
+        },
+      });
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((err) => {
+  console.error('E2E seed failed:', err);
+  process.exit(1);
+});
