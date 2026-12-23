@@ -43,8 +43,9 @@ npm run dev
 - `npm run lint` — Run ESLint across all workspaces
 - `npm run typecheck` — Run TypeScript typechecking (`tsc --noEmit`) across all workspaces
 - `npm run build` — Build `apps/api` and `apps/web`
-- `npm run test` — Run unit tests across workspaces
+- `npm run test` — Run unit tests across workspaces (`apps/api` unit + auth policy tests)
 - `npm run test:db` — Run PostgreSQL constraint integration tests against `TEST_DATABASE_URL` (`chronosync_test`)
+- `npm run test:auth` — Run authentication & request-security Supertest integration tests (`AUTH-01`..`AUTH-19`) against `chronosync_test`
 - `npm run db:migrate` — Deploy Prisma migrations (`prisma migrate deploy`)
 - `npm run db:seed` — Seed deterministic demo fixtures (skips if teams already exist)
 - `npm run db:reset` — Truncate and re-seed local demo/test database (blocked when `NODE_ENV=production` or on non-local/non-demo DBs)
@@ -61,8 +62,9 @@ Password for all demo accounts: `DemoPass123!`
 
 ## Architecture & Stage 02 Scope
 
-- See [docs/architecture.md](docs/architecture.md) for the ERD, PostgreSQL constraints, locking strategy, timezone policy, and demo fixtures.
-- See [docs/security.md](docs/security.md) for dependency audit findings (`prisma@6.19.3`) and mitigations.
+- See [docs/architecture.md](docs/architecture.md) for the ERD, PostgreSQL constraints, permission matrix, locking strategy, timezone policy, and demo fixtures.
+- See [docs/api.md](docs/api.md) for authentication endpoints, cookie/JWT configuration, and local `curl`/Swagger testing.
+- See [docs/security.md](docs/security.md) for dependency audit findings (`prisma@6.19.3`) and request-security controls.
 - `apps/web` `test` script remains a Stage 01 placeholder until frontend/E2E tests are added in Stage 07–09.
 
 ## AI Assistance Disclosure
