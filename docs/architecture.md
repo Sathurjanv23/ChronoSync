@@ -142,8 +142,9 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 | `GET /health`, `POST /auth/login`, `POST /auth/logout` | Yes | Yes | Yes | `@Public()` (+ `LoginRateLimitGuard` on login) |
 | `GET /auth/me` | No (401) | Own profile | Own profile | Global `AuthGuard` + PostgreSQL lookup |
 | `/attendance/*` (`clock-in`, `clock-out`, `break-start`, `break-end`, `active`, `history`) *(Stage 04)* | No (401) | Own records | No (403) | `AuthGuard` + `@Roles(Role.EMPLOYEE)` + `user.id` scoping |
-| Submit correction request *(Stage 05)* | No (401) | Own sessions | Own sessions | `AuthGuard` + `assertSelfAccess` *(prepared)* |
-| Team attendance, CSV export, approve/reject *(Stage 05–06)* | No (401) | No (403) | Assigned team only; cannot self-approve | `RolesGuard` + `assertManagerTeamScope` / `assertCanReviewCorrection` *(prepared)* |
+| `POST /corrections`, `GET /corrections`, `GET /corrections/:id`, `GET /attendance/:id/audit` *(Stage 05)* | No (401) | Own records | Assigned team records | `AuthGuard` + `assertSelfAccess` / `assertTeamReadAccess` |
+| `POST /corrections/:id/approve`, `POST /corrections/:id/reject` *(Stage 05)* | No (401) | No (403) | Assigned team only; cannot self-approve | `RolesGuard` + `assertCanReviewCorrection` |
+| Team attendance, CSV export *(Stage 06)* | No (401) | No (403) | Assigned team only | `RolesGuard` + `assertManagerTeamScope` *(prepared)* |
 
 ## Attendance State Machine & Rounding Policy (Stage 04)
 
@@ -155,3 +156,11 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 - **Minute-Rounding Policy:** Sum exact closed break milliseconds first, subtract from `(currentEnd - currentStart)` milliseconds, and apply `Math.floor(netMs / 60000)`. Individual breaks are never rounded before subtraction.
 - **Active vs. Overdue Incomplete Sessions:** Open sessions younger than `MISSING_CLOCKOUT_HOURS` (`16`h) report `status: 'ACTIVE'`; open sessions at or beyond `16`h report `status: 'OVERDUE'` and `missingClockOutWarning: true` on `/attendance/active`. Neither is auto-closed, and both return `workedMinutes: null`.
 - **Requirement-to-Test Mapping (`ATT-01` .. `ATT-24`):** Covered by [time-calculations.spec.ts](../apps/api/src/common/time/time-calculations.spec.ts) (pure unit tests) and [attendance.attendance-spec.ts](../apps/api/test/attendance.attendance-spec.ts) (Supertest + PostgreSQL integration tests).
+
+## Correction Lifecycle & Reconciliation Policy (Stage 05)
+
+- **Lifecycle:** `PENDING` → (`approve`) → `APPROVED` (updates `currentStart`/`currentEnd`, increments `version`) or (`reject`) → `REJECTED` (session unchanged; unblocks replacement submission).
+- **Eligibility Policy:** Completed sessions (`currentEnd !== null`) and overdue open sessions (`elapsed >= MISSING_CLOCKOUT_HOURS`, default `16`h) are eligible for correction. Ordinary active live shifts (`currentEnd === null && elapsed < 16h`) must be clocked out normally via `/attendance/clock-out` and are rejected with `409 CORRECTION_ATTENDANCE_CONFLICT`.
+- **In-Transaction Authorization:** `approve` and `reject` re-read both the target `CorrectionRequest` and the reviewer's persisted `Employee` (`role`, `teamId`) inside the `acquireEmployeeLock` transaction before applying any mutation.
+- **Missing-Clock-Out Recovery:** Approving a correction on an overdue open session sets `currentEnd` only and keeps `originalEnd = NULL`, with `AuditEvent.after.missingOriginalClockOutRecovered = true`.
+- **Requirement-to-Test Mapping (`COR-01` .. `COR-28`):** Covered by [corrections.corrections-spec.ts](../apps/api/test/corrections.corrections-spec.ts) (Supertest + PostgreSQL integration tests).

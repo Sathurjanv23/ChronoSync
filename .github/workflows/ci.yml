@@ -76,3 +76,6 @@ jobs:
 
       - name: Attendance integration tests
         run: npm run test:attendance
+
+      - name: Correction workflow integration tests
+        run: npm run test:corrections

@@ -22,6 +22,7 @@
     "test:db": "npm run test:db --workspace=apps/api",
     "test:auth": "npm run test:auth --workspace=apps/api",
     "test:attendance": "npm run test:attendance --workspace=apps/api",
+    "test:corrections": "npm run test:corrections --workspace=apps/api",
     "db:migrate": "npm run db:migrate --workspace=apps/api --if-present",
     "db:seed": "npm run db:seed --workspace=apps/api --if-present",
     "db:reset": "npm run db:reset --workspace=apps/api --if-present"
