@@ -1,18 +1,32 @@
-import { Button } from '@/components/ui/button';
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { Clock } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
 
 export default function HomePage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (isLoading) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    router.replace(user.role === 'MANAGER' ? '/manager' : '/employee');
+  }, [user, isLoading, router]);
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-6">
-      <div className="max-w-md rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">ChronoSync</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Workspace initialized. Attendance, corrections, and reporting modules will be added in
-          subsequent stages.
-        </p>
-        <div className="mt-6">
-          <Button type="button" disabled>
-            System Bootstrapped
-          </Button>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[#F4F7F6] p-6">
+      <div className="flex items-center gap-3 text-[#112D29]">
+        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#14795C] text-white">
+          <Clock className="h-5 w-5 animate-pulse" aria-hidden="true" />
+        </span>
+        <div>
+          <p className="text-lg font-semibold">ChronoSync</p>
+          <p className="text-sm text-slate-600">Restoring your session...</p>
         </div>
       </div>
     </main>
