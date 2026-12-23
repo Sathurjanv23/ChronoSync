@@ -96,7 +96,19 @@ Implemented in [migration.sql](../apps/api/prisma/migrations/20261223100927_init
 
 - All attendance mutations (`clock-in`, `break-start`, `break-end`, `clock-out`) and correction approvals/rejections will execute inside `prisma.$transaction(...)`.
 - Consistent lock order: acquire `SELECT ... FROM "Employee" WHERE id = $1 FOR UPDATE` first (per-employee row lock) before reading/mutating `AttendanceSession`, `Break`, or `CorrectionRequest`, preventing deadlocks and race conditions.
-- Correction approval will additionally check `version = baseVersion` (optimistic concurrency control) and increment `version` atomically, mapping constraint/version conflicts to HTTP `409 Conflict`.
+- **Original vs. Effective Timestamps:** Normal `clock-out` initializes both `originalEnd` and `currentEnd` (when `originalEnd` is `NULL`). In contrast, approving a correction for a missing clock-out updates `currentEnd` and `version` **only**, leaving `originalEnd = NULL` to preserve evidence of the missing original clock-out.
+- **Stale Correction Protection:** Correction approval checks `version = baseVersion` (optimistic concurrency control) and atomically increments `version`, rejecting stale approvals with HTTP `409 Conflict`.
+
+## Service-Level Invariants (Deferred to Stage 04–05)
+
+The following rules cannot be enforced solely by single-table PostgreSQL constraints and will be enforced transactionally inside the Stage 04–05 NestJS domain services under the per-employee lock:
+- Validate all existing breaks are closed and enclosed within `[currentStart, currentEnd]` / `[proposedStart, proposedEnd]`.
+- Reject `clock-out` while an open break exists.
+- Revalidate proposed corrections at approval time (no future timestamps, non-overlapping, enclosed breaks).
+- Reject stale (`version !== baseVersion`) or already reviewed correction requests.
+- Prevent cross-team access and self-approval (`reviewerId === requesterId`).
+- Update correction status, effective timestamps, and `AuditEvent` atomically, mapping constraint/version conflicts to structured HTTP `409`/`400` responses.
+- **16-Hour Threshold Policy:** The 16-hour threshold is a configurable project assumption (`MISSING_CLOCKOUT_HOURS=16`) used to flag open sessions as missing-clock-out warnings; the system never fabricates an automatic clock-out or rejects valid long sessions.
 
 ## Timezone & Overnight Policy
 
