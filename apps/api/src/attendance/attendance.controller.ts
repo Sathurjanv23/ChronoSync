@@ -1,20 +1,25 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
   ApiForbiddenResponse,
   ApiOperation,
+  ApiProduces,
   ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
+import type { Response } from 'express';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { AttendanceReportingService } from './attendance-reporting.service';
 import { AttendanceService } from './attendance.service';
 import { AttendanceHistoryQueryDto } from './dto/attendance-history-query.dto';
+import { AttendanceReportQueryDto } from './dto/attendance-report-query.dto';
+import { TeamAttendanceReportResponseDto } from './dto/attendance-report-response.dto';
 import {
   ActiveAttendanceResponseDto,
   AttendanceHistoryResponseDto,
@@ -27,7 +32,10 @@ import { EmptyBodyPipe } from './pipes/empty-body.pipe';
 @Roles(Role.EMPLOYEE)
 @Controller('attendance')
 export class AttendanceController {
-  constructor(private readonly attendanceService: AttendanceService) {}
+  constructor(
+    private readonly attendanceService: AttendanceService,
+    private readonly reportingService: AttendanceReportingService,
+  ) {}
 
   @Post('clock-in')
   @HttpCode(HttpStatus.CREATED)
@@ -99,5 +107,37 @@ export class AttendanceController {
     @Query() query: AttendanceHistoryQueryDto,
   ): Promise<AttendanceHistoryResponseDto> {
     return this.attendanceService.getHistory(user.id, query);
+  }
+
+  @Roles(Role.MANAGER)
+  @Get('team')
+  @ApiOperation({ summary: 'Get team attendance report, daily totals, and summary (manager only)' })
+  @ApiResponse({ status: 200, type: TeamAttendanceReportResponseDto })
+  @ApiForbiddenResponse({ description: 'Manager role and same-team scope required' })
+  @ApiBadRequestResponse({ description: 'Invalid date range, timezone, or filters' })
+  getTeamReport(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: AttendanceReportQueryDto,
+  ): Promise<TeamAttendanceReportResponseDto> {
+    return this.reportingService.getTeamReport(user, query);
+  }
+
+  @Roles(Role.EMPLOYEE, Role.MANAGER)
+  @Get('export')
+  @ApiProduces('text/csv')
+  @ApiOperation({ summary: 'Export scoped attendance report as CSV' })
+  @ApiResponse({ status: 200, description: 'CSV file attachment' })
+  @ApiForbiddenResponse({ description: 'Cross-team or unauthorized employee filter forbidden' })
+  @ApiBadRequestResponse({ description: 'Invalid filters or export row limit exceeded' })
+  async exportCsv(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: AttendanceReportQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    const { filename, csv } = await this.reportingService.exportCsv(user, query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return csv;
   }
 }
