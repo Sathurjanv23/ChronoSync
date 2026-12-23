@@ -114,3 +114,37 @@ Returns current `state` (`IDLE | WORKING | ON_BREAK`), `sessionId`, `activeBreak
 
 ### `GET /attendance/history` (`200 OK`)
 Query params: `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`), `timezone` (IANA, default `Asia/Colombo`), `status` (`ALL | ACTIVE | OVERDUE | COMPLETED`), `page` (`>=1`), `pageSize` (`1..100`). Returns employee-scoped sessions with `localDate` (assigned to local `currentStart` date), `breakMinutes`, `workedMinutes` (`null` if open), and latest `correctionStatus`.
+
+## Correction Workflow & Audit Endpoints (Implemented in Stage 05)
+
+### Domain Error Codes
+- `CORRECTION_ALREADY_PENDING` (`409`) — Session already has a `PENDING` correction request
+- `CORRECTION_ALREADY_REVIEWED` (`409`) — Correction has already been `APPROVED` or `REJECTED`
+- `STALE_CORRECTION` (`409`) — `AttendanceSession.version` changed since submission (`version !== baseVersion`)
+- `INVALID_CORRECTION_INTERVAL` (`400`) — Ambiguous timestamp without offset, negative duration, future timestamp, or no change
+- `CORRECTION_ATTENDANCE_CONFLICT` (`409`) — Proposed interval overlaps another attendance session
+- `CORRECTION_BREAK_CONFLICT` (`409`) — Open break exists or an existing break falls outside `[proposedStart, proposedEnd]`
+
+### `POST /corrections` (`201 Created`)
+Submits a `PENDING` correction for the authenticated employee's own session, capturing `baseVersion`, `beforeStart`, `beforeEnd`, and writing `CORRECTION_REQUESTED` audit event.
+- **Request:**
+```json
+{
+  "sessionId": "12345678-1234-4a5b-9c0d-111122223333",
+  "proposedEnd": "2026-12-15T17:30:00+05:30",
+  "reason": "Stayed 30m extra for deployment handoff."
+}
+```
+- **Response (`450` -> `480` min):** includes `beforeMinutes: 450`, `proposedMinutes: 480`, `adjustmentMinutes: 30`, `baseVersion: 1`, `currentVersion: 1`, `isStale: false`.
+
+### `GET /corrections` (`200 OK`) & `GET /corrections/:id` (`200 OK`)
+Employees see only their own requests; managers see only requests for their assigned team. Supports `status` (`ALL | PENDING | APPROVED | REJECTED`), `from`, `to`, `timezone`, `page`, `pageSize`.
+
+### `POST /corrections/:id/approve` (`200 OK`, Manager Only)
+Acquires the target employee's row lock, verifies `PENDING` status, team scope, non-self-review, `version === baseVersion`, and interval/break validity. Updates `currentStart`/`currentEnd` only (preserving `originalStart` and `originalEnd`, keeping `originalEnd = NULL` for missing clock-outs), increments `version`, marks `APPROVED`, and writes `CORRECTION_APPROVED` audit event.
+
+### `POST /corrections/:id/reject` (`200 OK`, Manager Only)
+Requires `reviewNote` (3–500 chars). Marks `PENDING` (including stale) requests `REJECTED` and writes `CORRECTION_REJECTED` audit event without altering `AttendanceSession` timestamps, breaks, or `version`.
+
+### `GET /attendance/:id/audit` (`200 OK`)
+Returns chronological `AuditEvent` records (`CLOCK_IN`, `BREAK_START`, `BREAK_END`, `CLOCK_OUT`, `CORRECTION_REQUESTED`, `CORRECTION_APPROVED`, `CORRECTION_REJECTED`) for the session owner or their team's manager.
