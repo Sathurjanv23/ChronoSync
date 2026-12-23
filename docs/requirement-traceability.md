@@ -1,7 +1,7 @@
 # ChronoSync — Requirement Traceability Matrix
 
 > [!NOTE]
-> **Original Assessment PDF Availability:** The original Neirah Tech Solution SE-10 PDF was not present in the local workspace (`ChronoSync-Workflow/` or parent Desktop directory). Requirements below are traced against the project master specification (`ChronoSync-Workflow/IMPLEMENTATION-PROMPT.md`) and submission checklist (`ChronoSync-Workflow/SUBMISSION-CHECKLIST.md`). Complete compliance against any additional wording in the original PDF requires manual review against the PDF (`PARTIAL` for PDF-only verification).
+> **Authoritative Requirements Source:** Traced directly against the complete 4-page **Neirah Tech Solution SE-10 Attendance and Timesheet Reconciliation** candidate assessment (`SE-10-Assessment.pdf`, Sections 1–12), alongside the repository specification.
 
 ## Status Legend
 
@@ -57,5 +57,19 @@
 | --- | --- | --- | --- | --- |
 | DEL-01 | Git repository, migrations, seed fixtures, ERD, permission matrix, API docs, AI disclosure | `README.md`, `docs/architecture.md`, `docs/api.md`, `apps/api/prisma/` | `PASS` | — |
 | DEL-02 | Requirement traceability & test evidence | `docs/requirement-traceability.md`, `docs/test-evidence.md` | `PASS` | Finalized in Stage 09. |
-| DEL-03 | Demo script & 3–5 minute screen recording | `docs/demo-script.md` (planned) | `DEFERRED DELIVERABLE` | Deferred to Stage 10; no recording exists yet. |
-| DEL-04 | Original SE-10 PDF cross-check | — | `PARTIAL` | Original PDF not present in local workspace. |
+| DEL-03 | Demo script & 3–5 minute screen recording | `docs/demo-script.md` (planned) | `DEFERRED DELIVERABLE` | Deferred to Stage 10 (SE-10 §10); no recording exists yet. |
+| DEL-04 | Original SE-10 PDF compliance cross-check | `SE-10-Assessment.pdf` (§1–§12) | `PASS` | All 4 pages reviewed; functional, security, DB, and test criteria verified. |
+
+## 7. Original SE-10 Assessment Section Cross-Check
+
+| SE-10 Section | Requirement Summary | Verification | Status |
+| --- | --- | --- | --- |
+| §2.1 & §3.01 | UTC server clock, chosen local timezone display, active state & elapsed timer | `attendance.attendance-spec.ts`, `LiveTimer`, `employee-workspace.spec.ts` | `PASS` |
+| §2.2 & §3.02–03 | Single open session/break, non-overlapping breaks, net minutes, overnight policy, null incomplete | `database-constraints.db-spec.ts`, `time-calculations.spec.ts`, `attendance.attendance-spec.ts` | `PASS` |
+| §2.3 & §3.04 | Correction submission, manager before/after review, approval/rejection, immutable originals, audit | `corrections.corrections-spec.ts`, `manager-workspace.spec.ts` | `PASS` |
+| §2.4 & §3.05 | Employee history, manager dashboard, date/status filters, matching CSV export | `reports.reports-spec.ts`, `employee-workspace.spec.ts`, `manager-workspace.spec.ts` | `PASS` |
+| §5 | Seeded `450m` (`09:00–17:00` w/ `30m` break), `240m` (`22:00–02:00`), missing clock-out, reset | `apps/api/prisma/seed.ts`, `reset.ts`, `seed-e2e.ts` | `PASS` |
+| §6 & §7 | Concurrent clock-in, break-end without start, duplicate approval, API + UI authorization, DB before/after | `attendance.attendance-spec.ts`, `corrections.corrections-spec.ts`, `manager-workspace.spec.ts` | `PASS` |
+| §8 | Structured test evidence (ID, preconditions, action, expected, actual, pass/fail, commands) | `docs/test-evidence.md` | `PASS` |
+| §10 | Setup docs, ERD, permission matrix, API docs, migrations, traceability, 3–5 min video | `README.md`, `docs/*.md` (video deferred to Stage 10) | `DEFERRED DELIVERABLE` (video) |
+| §12 | AI assistance disclosure, no secrets, explainable architecture | `README.md`, `.gitignore` | `PASS` |

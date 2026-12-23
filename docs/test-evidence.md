@@ -13,6 +13,13 @@
   - Integration and E2E suites target `TEST_DATABASE_URL=postgresql://chronosync:chronosync@localhost:5432/chronosync_test?schema=public`.
   - `apps/api/prisma/seed-e2e.ts` rejects `NODE_ENV=production`, non-local hosts, `chronosync` dev DB, and any database other than `chronosync_test`.
   - `apps/web/playwright.config.ts` sets `reuseExistingServer: false`.
+- **Fresh Empty Database Migration Verification:**
+  - Created temporary empty local database `chronosync_verify_tmp` (`CREATE DATABASE chronosync_verify_tmp`).
+  - Applied `20261223100927_init_schema` via `npx --workspace=apps/api prisma migrate deploy` (exit `0`), creating all 7 tables (`Team`, `Employee`, `AttendanceSession`, `Break`, `CorrectionRequest`, `AuditEvent`, `_prisma_migrations`), exclusion constraints (`AttendanceSession_no_overlap_excl`, `Break_no_overlap_excl`), and triggers (`AttendanceSession_original_immutable_trg`, `AuditEvent_append_only_trg`).
+  - Seeded `chronosync_verify_tmp` via `npm run db:seed` (exit `0`: `2 teams, 7 accounts, 6 attendance sessions, 3 breaks, 3 corrections, 5 audit events`), then cleanly dropped `chronosync_verify_tmp` (`DROP DATABASE`, exit `0`).
+  - Integration and E2E suites target `TEST_DATABASE_URL=postgresql://chronosync:chronosync@localhost:5432/chronosync_test?schema=public`.
+  - `apps/api/prisma/seed-e2e.ts` rejects `NODE_ENV=production`, non-local hosts, `chronosync` dev DB, and any database other than `chronosync_test`.
+  - `apps/web/playwright.config.ts` sets `reuseExistingServer: false`.
 
 ## 2. Verification Commands & Actual Results
 
@@ -48,11 +55,14 @@
 - **Expected:** Under `acquireEmployeeLock` + `uq_one_open_session_per_employee`, one succeeds (`201`) and one fails (`409 ACTIVE_SESSION_EXISTS`).
 - **Actual Result (`PASS`):** Sorted statuses `[201, 409]`; persisted DB state verified `1` `AttendanceSession` row and `1` `AuditEvent` row.
 
-### Scenario B — Break-End Without Break-Start (`ATT-04, ATT-07` & `Stage 04 Review`)
-- **Preconditions:** Tested both while `IDLE` and on an active session after a break was already closed.
+### Scenario B — Break-End Without Break-Start (`ATT-04, ATT-05, ATT-07` & `Stage 04 Review`)
+- **Preconditions:** Tested across all three failure states:
+  1. `IDLE` (`0` open `AttendanceSession`, `0` `Break` rows).
+  2. `WORKING` active session with no break started (`1` open `AttendanceSession`, `0` `Break` rows, `1` `CLOCK_IN` `AuditEvent`).
+  3. `WORKING` active session after a prior break was already closed.
 - **Action:** `POST /attendance/break-end` with `{}` body.
-- **Expected:** Rejected with `409` (`NO_ACTIVE_SESSION` when idle; `NO_ACTIVE_BREAK` when working with no open break); no `Break` row created or altered.
-- **Actual Result (`PASS`):** HTTP `409` with `code: 'NO_ACTIVE_SESSION'` (idle) and `code: 'NO_ACTIVE_BREAK'` (post-break-end); no invalid break created.
+- **Expected:** Rejected with `409` (`NO_ACTIVE_SESSION` when idle; `NO_ACTIVE_BREAK` when working without an open break); no `Break` or extra `AuditEvent` row created.
+- **Actual Result (`PASS`):** HTTP `409` with `code: 'NO_ACTIVE_SESSION'` (idle) and `code: 'NO_ACTIVE_BREAK'` (both `WORKING` cases); persisted DB assertions confirmed `Break` count `0` and `AuditEvent` count `1` on the active session without break.
 
 ### Scenario C — Concurrent Duplicate Correction Approval (`COR-16` & `MGR-16`)
 - **Preconditions:** Pending `CorrectionRequest` on `450`-minute session (`version = 1`, `currentEnd = 17:00`).
@@ -72,6 +82,5 @@
 
 ## 5. Known Limitations & Deferred Items
 
-- Original SE-10 PDF was unavailable locally; traceability was verified against `ChronoSync-Workflow/IMPLEMENTATION-PROMPT.md`.
 - Four high-severity `prisma@6.19.3` CLI advisories remain documented in [security.md](file:///c:/Users/User/Desktop/ChronoSync/docs/security.md) (reassessment in Stage 11).
 - `docs/demo-script.md` and 3–5 minute screen recording are deferred to Stage 10.
