@@ -1,9 +1,11 @@
-const FORMULA_TRIGGER_REGEX = /^[=+\-@\t\r]/;
+// eslint-disable-next-line no-control-regex
+const FORMULA_TRIGGER_REGEX = /(?:^[\t\r])|(?:^[\s\x00-\x1f]*[=+\-@])/;
 
 /**
  * Prevents spreadsheet formula injection (CSV/DDE injection) on untrusted text cells
  * by prefixing a leading apostrophe when the value begins with `=`, `+`, `-`, `@`,
- * tab, or carriage return. Never apply to numeric duration columns.
+ * tab, carriage return, or leading whitespace/control characters followed by a formula trigger.
+ * Never apply to numeric duration columns.
  */
 export function sanitizeCsvText(value: string): string {
   if (!value) {

@@ -8,6 +8,9 @@ describe('CSV Export Utility', () => {
     expect(sanitizeCsvText('@SUM(A1)')).toBe("'@SUM(A1)");
     expect(sanitizeCsvText('\tcalc')).toBe("'\tcalc");
     expect(sanitizeCsvText('\rcalc')).toBe("'\rcalc");
+    expect(sanitizeCsvText(' =CMD()')).toBe("' =CMD()");
+    expect(sanitizeCsvText('\n+1')).toBe("'\n+1");
+    expect(sanitizeCsvText('\u0000@SUM(A1)')).toBe("'\u0000@SUM(A1)");
     expect(sanitizeCsvText('Kasun Silva')).toBe('Kasun Silva');
   });
 
