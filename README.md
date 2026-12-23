@@ -62,6 +62,7 @@ Password for all demo accounts: `DemoPass123!`
 ## Architecture & Stage 02 Scope
 
 - See [docs/architecture.md](docs/architecture.md) for the ERD, PostgreSQL constraints, locking strategy, timezone policy, and demo fixtures.
+- See [docs/security.md](docs/security.md) for dependency audit findings (`prisma@6.19.3`) and mitigations.
 - `apps/web` `test` script remains a Stage 01 placeholder until frontend/E2E tests are added in Stage 07–09.
 
 ## AI Assistance Disclosure
