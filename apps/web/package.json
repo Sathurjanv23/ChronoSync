@@ -8,7 +8,8 @@
     "start": "next start --port 3000",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"No web tests configured yet (deferred to Stage 07-09)\""
+    "test": "node --test src/lib/time.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",
@@ -20,7 +21,9 @@
     "tailwind-merge": "3.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "4.3.5",
+    "@types/luxon": "^3.7.6",
     "@types/node": "24.0.3",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

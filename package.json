@@ -19,6 +19,7 @@
     "format": "prettier --write \"apps/**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "test": "npm run test --workspace=apps/api && npm run test --workspace=apps/web",
+    "test:e2e": "npm run test:e2e --workspace=apps/web",
     "test:db": "npm run test:db --workspace=apps/api",
     "test:auth": "npm run test:auth --workspace=apps/api",
     "test:attendance": "npm run test:attendance --workspace=apps/api",
