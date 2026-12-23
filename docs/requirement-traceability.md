@@ -50,6 +50,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | REP-01..30 | Employee/manager scoping, `teamMembers`, DST/overnight grouping, `null` vs `0`, daily totals, CSV parity & formula escaping | `AttendanceReportingService`, `csv-export.util.ts` | `GET /attendance/history`, `GET /attendance/team`, `GET /attendance/export` | `REP-01..30`, `Stage 06 Review`, `Stage 08 Review`, `csv-export.util.spec.ts` | `apps/api/test/reports.reports-spec.ts`, `csv-export.util.spec.ts` | `PASS` | — |
 | WEB-01..20, MGR-01..24 | Employee & manager UI flows, CSV downloads, responsive `320px..1440px` without overflow, 0 `pageerror` | `apps/web/src/app/*` | `/login`, `/employee/*`, `/manager/*` | 8 Playwright test groups (run twice) | `apps/web/e2e/employee-workspace.spec.ts`, `manager-workspace.spec.ts` | `PASS` | — |
+| AUTH-UI-01, LAND-01..03 | Public landing page at `/`, shared `ProductShowcaseCarousel`, `/login` redesign, role redirects, `320px..1920px` responsive checks | `apps/web/src/app/page.tsx`, `login/page.tsx`, `product-showcase-carousel.tsx` | `/`, `/login` | 4 Playwright tests (`AUTH-UI-01`, `LAND-01..03`) | `apps/web/e2e/auth-redesign.spec.ts`, `landing-page.spec.ts` | `PASS` | — |
 
 ## 6. Deliverables & Submission Checklist
 
