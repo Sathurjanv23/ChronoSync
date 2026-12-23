@@ -35,7 +35,7 @@ Verified via `npm explain prisma`, `npm explain @prisma/config`, `npm explain de
 - **Mitigations:**
   - `prisma` CLI is only executed in developer/CI environments against trusted local configuration (`schema.prisma`), never on untrusted user input.
   - PostgreSQL is bound to `127.0.0.1:5432` in local Docker Compose.
-- **Final-release reassessment:** Before tagging the final release (`dev` → `main` in Stage 11), re-run `npm audit` and `npm audit --omit=dev` to check whether a patched Prisma 6.x/7.x release or verified upgrade resolves `GHSA-ggr8-5vv4-36mx` and `GHSA-7589-6fvf-x4pw`.
+- **Final-release reassessment (Stage 11, 2026-12-23):** Re-verified via `npm audit`, `npm audit --omit=dev`, `npm ls`, `npm explain`, and `npm view prisma dist-tags --json`. `prisma@6.19.3` remains the latest 6.x release; `prisma@7.10.1` (`prev`) still depends on `effect@3.20.0` (`<=3.22.0`); and `prisma@8.0.1` (`latest`) is a major breaking release. No safe non-breaking remediation exists without major-version migration or unverified overrides. The 4 CLI-scoped high-severity advisories remain open and disclosed as a release risk; the application is not claimed to be vulnerability-free.
 
 ## Authentication & Request Security Controls (Stage 03)
 

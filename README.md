@@ -65,7 +65,7 @@ npm run db:seed
 npm run dev
 ```
 
-- **Web Application:** `http://localhost:3000` (`/login`, `/employee`, `/manager`)
+- **Web Application:** `http://localhost:3000` (`/`, `/login`, `/employee`, `/manager`)
 - **API Health Endpoint:** `http://localhost:4000/health`
 - **Swagger / OpenAPI (dev only):** `http://localhost:4000/api/docs` (when `SWAGGER_ENABLED=true`)
 
