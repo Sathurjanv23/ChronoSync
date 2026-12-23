@@ -11,6 +11,7 @@
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --passWithNoTests",
     "test:db": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --testRegex \".*\\.db-spec\\.ts$\" --runInBand",
     "test:auth": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --testRegex \".*\\.auth-spec\\.ts$\" --runInBand",
+    "test:attendance": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --testRegex \".*\\.attendance-spec\\.ts$\" --runInBand",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
