@@ -117,5 +117,14 @@ describe('Authorization Policy & RolesGuard (AUTH-12, AUTH-13, AUTH-14)', () => 
         CORS_ORIGIN: '*',
       }),
     ).toThrow();
+
+    expect(() =>
+      validateEnv({
+        DATABASE_URL: 'postgresql://localhost/test',
+        JWT_SECRET: 'a-very-long-random-secret-key-for-testing-only-1234',
+        COOKIE_SAMESITE: 'none',
+        COOKIE_SECURE: 'false',
+      }),
+    ).toThrow();
   });
 });

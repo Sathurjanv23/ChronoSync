@@ -52,13 +52,15 @@
 # 1. Login and save cookie jar
 curl.exe -i -c cookies.txt -X POST http://localhost:4000/auth/login `
   -H "Content-Type: application/json" `
+  -H "Origin: http://localhost:3000" `
   -d "{\"email\":\"kasun.emp@chronosync.demo\",\"password\":\"DemoPass123!\"}"
 
 # 2. Call authenticated endpoint with cookie jar
 curl.exe -i -b cookies.txt http://localhost:4000/auth/me
 
-# 3. Logout and clear cookie
-curl.exe -i -b cookies.txt -c cookies.txt -X POST http://localhost:4000/auth/logout
+# 3. Logout and clear cookie (cookie-authenticated mutations require trusted Origin/Referer)
+curl.exe -i -b cookies.txt -c cookies.txt -X POST http://localhost:4000/auth/logout `
+  -H "Origin: http://localhost:3000"
 ```
 
 ## Planned Endpoints (Deferred to Stage 04–06)

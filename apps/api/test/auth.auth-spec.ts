@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { INestApplication } from '@nestjs/common';
+import { Controller, Get, INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -9,6 +9,16 @@ import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { Roles } from '../src/auth/decorators/roles.decorator';
+
+@Controller('test-authz')
+class TestAuthzController {
+  @Roles(Role.MANAGER)
+  @Get('manager-only')
+  managerOnly(): { ok: boolean } {
+    return { ok: true };
+  }
+}
 
 const TEST_JWT_SECRET = 'test-only-super-secret-jwt-signing-key-32-chars-min';
 const TEST_DEMO_PASS = 'DemoPass123!';
@@ -81,7 +91,17 @@ describe('Authentication & Request Security (AUTH-01 .. AUTH-19)', () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+      controllers: [TestAuthzController],
+    })
+      .overrideProvider(ConfigService)
+      .useValue(
+        new ConfigService({
+          ...process.env,
+          LOGIN_RATE_LIMIT_MAX: '50',
+          LOGIN_RATE_LIMIT_TTL_MS: '60000',
+        }),
+      )
+      .compile();
 
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -276,17 +296,75 @@ describe('Authentication & Request Security (AUTH-01 .. AUTH-19)', () => {
     expect(setCookie).toContain('Path=/');
   });
 
-  it('AUTH-16: Untrusted cross-origin mutation is rejected with 403 and leaves DB unchanged', async () => {
+  it('AUTH-12 (HTTP): AuthGuard + RolesGuard enforce 401 unauthenticated, 403 for EMPLOYEE, and 200 for MANAGER', async () => {
+    await request(app.getHttpServer()).get('/test-authz/manager-only').expect(401);
+
+    const empLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'kasun.emp@chronosync.demo', password: TEST_DEMO_PASS })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/test-authz/manager-only')
+      .set('Cookie', empLogin.headers['set-cookie'][0])
+      .expect(403);
+
+    const mgrLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'nadia.manager@chronosync.demo', password: TEST_DEMO_PASS })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/test-authz/manager-only')
+      .set('Cookie', mgrLogin.headers['set-cookie'][0])
+      .expect(200);
+  });
+
+  it('AUTH-16: Origin/CSRF policy handles trusted/untrusted Origin, Origin: null, Referer, missing headers with cookie, and Sec-Fetch-Site', async () => {
     const beforeCount = await prisma.employee.count();
 
+    // Trusted Origin succeeds
+    const loginRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .set('Origin', 'http://localhost:3000')
+      .send({ email: 'kasun.emp@chronosync.demo', password: TEST_DEMO_PASS })
+      .expect(200);
+    const cookie = loginRes.headers['set-cookie'][0];
+
+    // Untrusted Origin rejected
     await request(app.getHttpServer())
       .post('/auth/login')
       .set('Origin', 'https://evil.example.com')
       .send({ email: 'kasun.emp@chronosync.demo', password: TEST_DEMO_PASS })
       .expect(403);
 
+    // Origin: null rejected
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .set('Origin', 'null')
+      .send({ email: 'kasun.emp@chronosync.demo', password: TEST_DEMO_PASS })
+      .expect(403);
+
+    // Missing Origin + untrusted Referer rejected
     await request(app.getHttpServer())
       .post('/auth/logout')
+      .set('Cookie', cookie)
+      .set('Referer', 'https://evil.example.com/page')
+      .expect(403);
+
+    // Missing Origin + trusted Referer allowed
+    await request(app.getHttpServer())
+      .post('/auth/logout')
+      .set('Cookie', cookie)
+      .set('Referer', 'http://localhost:3000/dashboard')
+      .expect(200);
+
+    // Missing both Origin and Referer with cookie (and no Sec-Fetch-Site: same-origin) rejected
+    await request(app.getHttpServer()).post('/auth/logout').set('Cookie', cookie).expect(403);
+
+    // Sec-Fetch-Site: cross-site rejected even with trusted Origin
+    await request(app.getHttpServer())
+      .post('/auth/logout')
+      .set('Cookie', cookie)
+      .set('Origin', 'http://localhost:3000')
       .set('Sec-Fetch-Site', 'cross-site')
       .expect(403);
 
@@ -360,7 +438,7 @@ describe('Rate Limiting & Secure Cookie Attributes (AUTH-15, AUTH-17)', () => {
           COOKIE_SECURE: 'true',
           COOKIE_SAMESITE: 'strict',
           LOGIN_RATE_LIMIT_MAX: '2',
-          LOGIN_RATE_LIMIT_TTL_MS: '60000',
+          LOGIN_RATE_LIMIT_TTL_MS: '800',
         }),
       )
       .compile();
@@ -380,9 +458,10 @@ describe('Rate Limiting & Secure Cookie Attributes (AUTH-15, AUTH-17)', () => {
     applyTestEnv();
   });
 
-  it('AUTH-17 & AUTH-15: Cookie attributes reflect COOKIE_SECURE=true/SameSite=Strict and login rate limiting returns 429', async () => {
+  it('AUTH-17 & AUTH-15: Cookie attributes reflect COOKIE_SECURE=true/SameSite=Strict, rate limiting ignores X-Forwarded-For spoofing, returns 429 + Retry-After, and resets after TTL', async () => {
     const first = await request(app.getHttpServer())
       .post('/auth/login')
+      .set('X-Forwarded-For', '203.0.113.1')
       .send({ email: 'kasun.emp@chronosync.demo', password: TEST_DEMO_PASS })
       .expect(200);
 
@@ -393,12 +472,22 @@ describe('Rate Limiting & Secure Cookie Attributes (AUTH-15, AUTH-17)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/login')
+      .set('X-Forwarded-For', '203.0.113.2')
       .send({ email: 'kasun.emp@chronosync.demo', password: 'wrong' })
       .expect(401);
 
-    await request(app.getHttpServer())
+    const limited = await request(app.getHttpServer())
       .post('/auth/login')
+      .set('X-Forwarded-For', '203.0.113.3')
       .send({ email: 'kasun.emp@chronosync.demo', password: 'wrong' })
       .expect(429);
+    expect(limited.headers['retry-after']).toBeDefined();
+
+    // After TTL window expires, requests are permitted again
+    await new Promise((r) => setTimeout(r, 900));
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'kasun.emp@chronosync.demo', password: TEST_DEMO_PASS })
+      .expect(200);
   });
 });

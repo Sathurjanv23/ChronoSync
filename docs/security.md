@@ -40,10 +40,10 @@ Verified via `npm explain prisma`, `npm explain @prisma/config`, `npm explain de
 ## Authentication & Request Security Controls (Stage 03)
 
 - **Password & Timing:** `bcryptjs` hashes; dummy hash comparison on unknown emails; identical `401 Invalid email or password` response.
-- **JWT & Cookies:** `HS256` signed JWT (`sub`, `iss`, `aud`, `exp`) in `HttpOnly`, `SameSite=Lax` (configurable), `Secure` in production, `Path=/` cookie. Logout clears the cookie only (no server-side revocation list).
+- **JWT & Cookies:** `HS256` signed JWT (`sub`, `iss`, `aud`, `exp`) in `HttpOnly`, `SameSite=Lax` (configurable), `Secure` in production, `Path=/` cookie. Startup validation rejects `COOKIE_SAMESITE=none` without `COOKIE_SECURE=true`. Logout clears the cookie only (no server-side revocation list).
 - **Validation & Headers:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`), `helmet()`, `100kb` JSON/URL-encoded body limit.
-- **CORS & CSRF Origin Policy:** Credentialed CORS restricted to `CORS_ORIGIN` (wildcards rejected at startup). `OriginCheckMiddleware` rejects `Sec-Fetch-Site: cross-site` and untrusted `Origin`/`Referer` on all `POST`/`PUT`/`PATCH`/`DELETE` requests with `403`.
-- **Rate Limiting:** `LoginRateLimitGuard` limits `POST /auth/login` to `LOGIN_RATE_LIMIT_MAX` (default `10`) requests per `LOGIN_RATE_LIMIT_TTL_MS` (default `60000` ms) per IP.
+- **CORS & CSRF Origin Policy:** Credentialed CORS restricted to `CORS_ORIGIN` (wildcards rejected at startup). `OriginCheckMiddleware` rejects `Sec-Fetch-Site: cross-site`, `Origin: null`, and untrusted `Origin`/`Referer` on all `POST`/`PUT`/`PATCH`/`DELETE` requests with `403`. Cookie-authenticated mutations with both `Origin` and `Referer` absent are also rejected (`403`) unless `Sec-Fetch-Site: same-origin` is present; non-browser CLI tools (e.g., `curl`) testing cookie-authenticated mutations must send `-H "Origin: http://localhost:3000"`.
+- **Rate Limiting:** `LoginRateLimitGuard` limits `POST /auth/login` to `LOGIN_RATE_LIMIT_MAX` (default `10`) requests per `LOGIN_RATE_LIMIT_TTL_MS` (default `60000` ms) keyed by socket-derived `req.ip` (ignores spoofed `X-Forwarded-For`), returns `429` + `Retry-After`, and prunes expired entries (bounded at `10,000` buckets).
 - **Known Limitations:** In-memory login rate limiter is per-process (suitable for single-instance modular monolith; Redis would be needed for multi-instance horizontal scaling). Stateless logout does not invalidate an intercepted token before `exp`.
 
 ## Authentication Requirement-to-Test Mapping (`AUTH-01` .. `AUTH-19`)
