@@ -25,7 +25,7 @@ export default defineConfig({
     {
       command: 'node ../api/dist/src/main.js',
       url: 'http://localhost:4000/health',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60_000,
       env: {
         ...process.env,
@@ -51,7 +51,7 @@ export default defineConfig({
     {
       command: 'npm run start',
       url: 'http://localhost:3000/login',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60_000,
       env: {
         ...process.env,

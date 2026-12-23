@@ -679,4 +679,71 @@ describe('Transactional Attendance Engine (ATT-01 .. ATT-24)', () => {
       .set('Cookie', emp1Cookie)
       .expect(400);
   });
+
+  it('Stage 07 Review: GET /attendance/active exposes exact millisecond durations for 90-second breaks', async () => {
+    // Clean up any open session from previous test
+    const activeBefore = await request(app.getHttpServer())
+      .get('/attendance/active')
+      .set('Cookie', emp1Cookie)
+      .expect(200);
+    if (activeBefore.body.state !== 'IDLE') {
+      testClock.setColombo('2026-12-20T12:00:00');
+      await request(app.getHttpServer())
+        .post('/attendance/clock-out')
+        .set('Cookie', emp1Cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({})
+        .expect(200);
+    }
+
+    testClock.setColombo('2026-12-21T09:00:00');
+    await request(app.getHttpServer())
+      .post('/attendance/clock-in')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(201);
+
+    testClock.setColombo('2026-12-21T09:02:00');
+    await request(app.getHttpServer())
+      .post('/attendance/break-start')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(200);
+
+    // During active break at 09:03:00 (60s into break): net stays paused at 120s (120_000 ms)
+    testClock.setColombo('2026-12-21T09:03:00');
+    const duringBreak = await request(app.getHttpServer())
+      .get('/attendance/active')
+      .set('Cookie', emp1Cookie)
+      .expect(200);
+    expect(duringBreak.body.state).toBe('ON_BREAK');
+    expect(duringBreak.body.provisionalNetMilliseconds).toBe(120_000);
+    expect(duringBreak.body.provisionalElapsedMilliseconds).toBe(180_000);
+
+    // End 90-second break at 09:03:30
+    testClock.setColombo('2026-12-21T09:03:30');
+    const afterBreak = await request(app.getHttpServer())
+      .post('/attendance/break-end')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(200);
+    expect(afterBreak.body.state).toBe('WORKING');
+    expect(afterBreak.body.completedBreakMilliseconds).toBe(90_000);
+    expect(afterBreak.body.completedBreakMinutes).toBe(1);
+    expect(afterBreak.body.provisionalNetMilliseconds).toBe(120_000);
+    expect(afterBreak.body.provisionalElapsedMilliseconds).toBe(210_000);
+
+    // Finalize at 09:05:00 -> 300_000ms - 90_000ms = 210_000ms -> floor(3.5m) = 3 minutes
+    testClock.setColombo('2026-12-21T09:05:00');
+    const coRes = await request(app.getHttpServer())
+      .post('/attendance/clock-out')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(200);
+    expect(coRes.body.workedMinutes).toBe(3);
+  });
 });

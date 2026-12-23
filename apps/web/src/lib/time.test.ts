@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  computeLiveTimerSeconds,
   datetimeLocalToOffsetIso,
   formatDurationMinutes,
   formatStopwatchSeconds,
@@ -26,4 +27,48 @@ test('datetimeLocalToOffsetIso converts local time in selected IANA timezone wit
 
   const back = isoToDatetimeLocal('2026-12-15T12:00:00.000Z', 'Asia/Colombo');
   assert.equal(back, '2026-12-15T17:30');
+});
+
+test('computeLiveTimerSeconds subtracts exact 90s break, pauses during ON_BREAK, and handles monotonic delta', () => {
+  // IDLE returns 0
+  assert.deepEqual(
+    computeLiveTimerSeconds(
+      {
+        state: 'IDLE',
+        asOf: '2026-12-21T09:00:00.000Z',
+        activeBreak: null,
+        provisionalNetMilliseconds: 0,
+      },
+      5000,
+    ),
+    { netWorkSeconds: 0, activeBreakSeconds: 0 },
+  );
+
+  // WORKING after 90-second break: 120s net at asOf + 5s monotonic elapsed = 125s
+  assert.deepEqual(
+    computeLiveTimerSeconds(
+      {
+        state: 'WORKING',
+        asOf: '2026-12-21T09:03:30.000Z',
+        activeBreak: null,
+        provisionalNetMilliseconds: 120_000,
+      },
+      5_000,
+    ),
+    { netWorkSeconds: 125, activeBreakSeconds: 0 },
+  );
+
+  // ON_BREAK keeps net paused at 120s while advancing active break timer across tab suspension (30s)
+  assert.deepEqual(
+    computeLiveTimerSeconds(
+      {
+        state: 'ON_BREAK',
+        asOf: '2026-12-21T09:03:00.000Z',
+        activeBreak: { id: 'brk-1', start: '2026-12-21T09:02:00.000Z' },
+        provisionalNetMilliseconds: 120_000,
+      },
+      30_000,
+    ),
+    { netWorkSeconds: 120, activeBreakSeconds: 90 },
+  );
 });

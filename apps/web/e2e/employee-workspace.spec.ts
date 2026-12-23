@@ -23,6 +23,12 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
     await page.goto('/employee');
     await expect(page).toHaveURL(/\/login$/);
 
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: 'test-results/screenshots/login-desktop.png' });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.screenshot({ path: 'test-results/screenshots/login-mobile.png' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     // WEB-02: Invalid credentials show a friendly error
     await loginThroughUi(page, IDLE_EMP, 'WrongPass999!');
     await expect(
@@ -88,8 +94,9 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
     await expect(page.getByText('Working', { exact: true })).toBeVisible();
     await expect(page.getByTestId('live-timer-display')).toBeVisible();
 
-    // Capture desktop overview screenshot while working
+    // Capture desktop overview screenshot while working (after data loads)
     await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByText('2026-12-12', { exact: true })).toBeVisible();
     await page.screenshot({ path: 'test-results/screenshots/employee-overview-desktop.png' });
 
     // WEB-07 & WEB-08: Start break -> clock-out disabled -> end break
@@ -124,6 +131,8 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
     // WEB-11 & WEB-13: 2026-12-10 displays 0m (not —)
     await expect(page.getByRole('cell', { name: '2026-12-10', exact: true })).toBeVisible();
     await expect(page.getByText('0m', { exact: true }).first()).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: 'test-results/screenshots/attendance-history.png' });
 
     // WEB-12: Filter by date
     await page.getByLabel('From date').fill('2026-12-12');
@@ -135,6 +144,7 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
     await page.getByRole('button', { name: 'Audit' }).first().click();
     await expect(page.getByRole('dialog')).toContainText('Attendance Audit Timeline');
     await expect(page.getByRole('dialog')).toContainText('Clock In');
+    await page.screenshot({ path: 'test-results/screenshots/audit-timeline.png' });
     await page.getByRole('button', { name: 'Close dialog' }).click();
 
     // WEB-14 & WEB-15: Submit correction through UI and verify Pending status
@@ -144,6 +154,7 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
     await page
       .getByLabel('Reason for correction')
       .fill('Worked 30m extra for release verification.');
+    await page.screenshot({ path: 'test-results/screenshots/correction-submission.png' });
     await page.getByRole('button', { name: 'Submit Correction' }).click();
     await expect(
       page.getByText('Correction request submitted and queued for manager review.'),
@@ -153,12 +164,19 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
     await expect(page).toHaveURL(/\/employee\/corrections$/);
     await expect(page.getByText('Worked 30m extra for release verification.')).toBeVisible();
     await expect(page.locator('span', { hasText: 'Pending' }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Details' }).first().click();
+    await expect(page.getByRole('dialog')).toContainText('Correction Request Details');
+    await expect(page.getByRole('dialog')).toContainText('+30 min');
+    await page.screenshot({ path: 'test-results/screenshots/correction-detail.png' });
+    await page.getByRole('button', { name: 'Close dialog' }).click();
 
     // WEB-17: CSV download contains actual filtered employee records
     await page.getByRole('link', { name: 'My Reports' }).click();
     await expect(page).toHaveURL(/\/employee\/reports$/);
     await page.getByLabel('From date').fill('2026-12-12');
     await page.getByLabel('To date').fill('2026-12-12');
+    await expect(page.getByRole('cell', { name: '2026-12-12', exact: true })).toBeVisible();
+    await page.screenshot({ path: 'test-results/screenshots/reports.png' });
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -217,6 +235,7 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/employee');
+    await expect(page.getByText('2026-12-12', { exact: true })).toBeVisible();
     await page.screenshot({ path: 'test-results/screenshots/employee-overview-mobile.png' });
 
     // Mobile drawer opens and navigates
