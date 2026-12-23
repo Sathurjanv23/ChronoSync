@@ -47,6 +47,9 @@
 
 **Baseline Automated Test Total:** `15 + 4 + 10 + 11 + 11 + 7 + 6 + 8 = 72` automated tests/test groups (`100%` passing).
 
+> [!NOTE]
+> **Post-Acceptance UI & Landing Page Addendum (`feat/landing-page`):** Following Stage 09, the `/login` redesign (`AUTH-UI-01`) and minimal public landing page at `/` with shared `ProductShowcaseCarousel` (`LAND-01..03`) added 4 Playwright tests (`12/12` Playwright tests total), bringing the current repository total to `76` automated tests/test groups (`15 + 4 + 10 + 11 + 11 + 7 + 6 + 12 = 76`).
+
 ## 3. Mandatory Failure & Concurrency Scenarios
 
 ### Scenario A — Concurrent Duplicate Clock-In (`ATT-03`)
