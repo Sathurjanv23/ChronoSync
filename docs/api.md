@@ -148,3 +148,25 @@ Requires `reviewNote` (3–500 chars). Marks `PENDING` (including stale) request
 
 ### `GET /attendance/:id/audit` (`200 OK`)
 Returns chronological `AuditEvent` records (`CLOCK_IN`, `BREAK_START`, `BREAK_END`, `CLOCK_OUT`, `CORRECTION_REQUESTED`, `CORRECTION_APPROVED`, `CORRECTION_REJECTED`) for the session owner or their team's manager.
+
+## Team Reporting & CSV Export Endpoints (Implemented in Stage 06)
+
+### `GET /attendance/team` (`200 OK`, Manager Only)
+Returns team-scoped attendance rows, full-dataset `summary` totals (`totalRecords`, `completedCount`, `activeCount`, `overdueCount`, `incompleteCount`, `totalWorkedMinutes` or `null`, `totalBreakMinutes`, `pendingCorrectionCount`, `approvedCorrectedSessionCount`), `dailyTotals`, `timezone`, `asOf`, and pagination metadata.
+- **Query Params:** `from`, `to` (`YYYY-MM-DD`, max `93`-day span), `timezone` (IANA, default `Asia/Colombo`), `status` (`ALL | ACTIVE | OVERDUE | COMPLETED`), `correctionStatus` (`ALL | NONE | PENDING | APPROVED | REJECTED`), `employeeId` (must belong to manager's team), `page`, `pageSize` (`1..100`).
+
+### `GET /attendance/export` (`200 OK`, Employee & Manager)
+Uses the exact same `AttendanceReportingService` query, authorization scope, filters, rounding, and ordering as `GET /attendance/team` (or employee self-scope).
+- **Headers:** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="chronosync-attendance-<scope>-<date>.csv"`, `Cache-Control: no-store`.
+- **Limits:** Fails with `400 REPORT_EXPORT_LIMIT_EXCEEDED` if matching rows exceed `EXPORT_MAX_ROWS` (default `5000`); never silently truncates.
+- **CSV Formula Injection & Nulls:** Text fields (`Employee Name`, `Team`) beginning with `=`, `+`, `-`, `@`, `\t`, or `\r` are prefixed with `'`. Numeric columns are never altered. Missing `workedMinutes` (`null`) is exported as an empty cell; completed `0`-minute sessions are exported as `0`.
+
+## Frontend Integration Contract Summary (Stages 07–08)
+
+- **API Base URL & Proxy:** `NEXT_PUBLIC_API_URL` (`http://localhost:4000`) or Next.js same-origin proxy (`API_INTERNAL_URL`).
+- **Credentials & CSRF:** Browser requests must pass `credentials: 'include'` so the `HttpOnly` `chronosync_token` cookie is sent. All state-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`) must originate from a configured `CORS_ORIGIN` (`http://localhost:3000`); `Origin: null` and `Sec-Fetch-Site: cross-site` are rejected (`403`).
+- **Auth:** `POST /auth/login` (`{ email, password }`) → `200 { user: { id, email, name, role, teamId, teamName } }`; `POST /auth/logout` → `200 { message: 'Logged out' }`; `GET /auth/me` → `200 { user }`.
+- **Attendance:** `GET /attendance/active` → `{ state, sessionId, originalStart, currentStart, activeBreak, completedBreakMinutes, asOf, provisionalElapsedMinutes, provisionalNetMinutes, missingClockOutWarning }`. `POST /attendance/clock-in | clock-out | break-start | break-end` accept `{}` only. `GET /attendance/history` accepts `from`, `to`, `timezone`, `status`, `correctionStatus`, `page`, `pageSize` and returns `{ timezone, page, pageSize, total, items }`.
+- **Corrections & Audit:** `POST /corrections` (`{ sessionId, proposedStart?, proposedEnd?, reason }`); `GET /corrections` & `GET /corrections/:id`; `POST /corrections/:id/approve` (`{ reviewNote? }`); `POST /corrections/:id/reject` (`{ reviewNote }`); `GET /attendance/:id/audit` (`{ sessionId, events }`).
+- **Team Report & CSV Export:** `GET /attendance/team` → `{ teamId, teamName, timezone, asOf, page, pageSize, total, summary, dailyTotals, items }`. `GET /attendance/export` downloads `text/csv; charset=utf-8` attachment (`Content-Disposition`).
+- **Frontend Limitations:** No WebSocket push for live updates (client polls or computes local elapsed timer from `currentStart` and `asOf`); separate `/attendance/team` and `/attendance/export` calls reflect any intervening mutations.

@@ -35,6 +35,14 @@ export class AttendanceHistoryQueryDto {
   @IsIn(['ALL', 'ACTIVE', 'OVERDUE', 'COMPLETED'])
   status?: 'ALL' | 'ACTIVE' | 'OVERDUE' | 'COMPLETED';
 
+  @ApiPropertyOptional({
+    enum: ['ALL', 'NONE', 'PENDING', 'APPROVED', 'REJECTED'],
+    default: 'ALL',
+  })
+  @IsOptional()
+  @IsIn(['ALL', 'NONE', 'PENDING', 'APPROVED', 'REJECTED'])
+  correctionStatus?: 'ALL' | 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
   @Type(() => Number)

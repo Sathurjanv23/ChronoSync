@@ -144,7 +144,8 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 | `/attendance/*` (`clock-in`, `clock-out`, `break-start`, `break-end`, `active`, `history`) *(Stage 04)* | No (401) | Own records | No (403) | `AuthGuard` + `@Roles(Role.EMPLOYEE)` + `user.id` scoping |
 | `POST /corrections`, `GET /corrections`, `GET /corrections/:id`, `GET /attendance/:id/audit` *(Stage 05)* | No (401) | Own records | Assigned team records | `AuthGuard` + `assertSelfAccess` / `assertTeamReadAccess` |
 | `POST /corrections/:id/approve`, `POST /corrections/:id/reject` *(Stage 05)* | No (401) | No (403) | Assigned team only; cannot self-approve | `RolesGuard` + `assertCanReviewCorrection` |
-| Team attendance, CSV export *(Stage 06)* | No (401) | No (403) | Assigned team only | `RolesGuard` + `assertManagerTeamScope` *(prepared)* |
+| `GET /attendance/team` *(Stage 06)* | No (401) | No (403) | Assigned team only | `RolesGuard` + team-scoped `RepeatableRead` query |
+| `GET /attendance/export` *(Stage 06)* | No (401) | Own records only | Assigned team only | `RolesGuard(EMPLOYEE, MANAGER)` + `AttendanceReportingService` |
 
 ## Attendance State Machine & Rounding Policy (Stage 04)
 
@@ -164,3 +165,9 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 - **In-Transaction Authorization:** `approve` and `reject` re-read both the target `CorrectionRequest` and the reviewer's persisted `Employee` (`role`, `teamId`) inside the `acquireEmployeeLock` transaction before applying any mutation.
 - **Missing-Clock-Out Recovery:** Approving a correction on an overdue open session sets `currentEnd` only and keeps `originalEnd = NULL`, with `AuditEvent.after.missingOriginalClockOutRecovered = true`.
 - **Requirement-to-Test Mapping (`COR-01` .. `COR-28`):** Covered by [corrections.corrections-spec.ts](../apps/api/test/corrections.corrections-spec.ts) (Supertest + PostgreSQL integration tests).
+
+## Reporting & CSV Export Policy (Stage 06)
+
+- **Shared Pipeline & Snapshot Consistency:** `GET /attendance/team` and `GET /attendance/export` share `AttendanceReportingService.loadCanonicalReport` inside a `RepeatableRead` transaction so rows, daily aggregates, and summary totals agree. Separate report and export requests reflect any legitimate mutations committed between requests.
+- **Incomplete vs. Zero Totals:** Incomplete sessions have `workedMinutes: null`. When all matching sessions are incomplete (`completedCount === 0`), `summary.totalWorkedMinutes` and daily `workedMinutes` are `null` (distinct from a completed `0`-minute total).
+- **Requirement-to-Test Mapping (`REP-01` .. `REP-30`):** Covered by [csv-export.util.spec.ts](../apps/api/src/attendance/csv-export.util.spec.ts) and [reports.reports-spec.ts](../apps/api/test/reports.reports-spec.ts).

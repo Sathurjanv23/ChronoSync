@@ -79,3 +79,6 @@ jobs:
 
       - name: Correction workflow integration tests
         run: npm run test:corrections
+
+      - name: Reporting and CSV export integration tests
+        run: npm run test:reports
