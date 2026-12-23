@@ -151,6 +151,15 @@ test.describe('ChronoSync Manager Workspace & Cross-Role Reconciliation', () => 
       expect(mgrCsv).toContain('2026-12-11');
       expect(mgrCsv).toContain('480');
 
+      // MGR-19: Verify CSV working-minute sum matches full filtered report totalWorkedMinutes (480)
+      const csvLines = mgrCsv.trim().split(/\r?\n/).slice(1);
+      const csvWorkedSum = csvLines.reduce((acc, line) => {
+        const cols = line.split(',');
+        const val = cols[11]?.trim();
+        return val ? acc + Number(val) : acc;
+      }, 0);
+      expect(csvWorkedSum).toBe(480);
+
       // 12, 17. Manager views audit timeline
       await mgrPage.getByRole('link', { name: 'Team Attendance' }).click();
       await expect(mgrPage).toHaveURL(/\/manager\/attendance$/);
@@ -277,6 +286,59 @@ test.describe('ChronoSync Manager Workspace & Cross-Role Reconciliation', () => 
       });
       await expect(kasun20Row).toContainText('Missing original clock-out');
       await expect(kasun20Row.getByRole('cell', { name: '8h' })).toBeVisible();
+
+      // MGR-16: Real browser conflict recovery when another authorized request finalizes first
+      await mgrPage.getByRole('link', { name: 'Review Corrections' }).click();
+      await expect(mgrPage).toHaveURL(/\/manager\/corrections$/);
+      const dineshRow = mgrPage
+        .getByTestId('correction-row')
+        .filter({ hasText: 'Worked 30m extra for release verification.' });
+      await expect(dineshRow).toBeVisible();
+      await dineshRow.getByRole('button', { name: 'Review' }).click();
+
+      const conflictDialog = mgrPage.getByRole('dialog');
+      await expect(conflictDialog.getByTestId('btn-approve-correction')).toBeVisible();
+
+      // Independent manager context approves Dinesh's correction first
+      const mgr2Context = await browser.newContext();
+      const mgr2Page = await mgr2Context.newPage();
+      try {
+        await loginThroughUi(mgr2Page, MANAGER_EMAIL, DEMO_PASS);
+        await expect(mgr2Page).toHaveURL(/\/manager$/);
+        const apiStatus = await mgr2Page.evaluate(async () => {
+          const listRes = await fetch('http://localhost:4000/corrections?status=PENDING', {
+            credentials: 'include',
+          });
+          const listJson = (await listRes.json()) as {
+            items: Array<{ id: string; reason: string }>;
+          };
+          const target = listJson.items.find((c) =>
+            c.reason.includes('Worked 30m extra for release verification.'),
+          );
+          if (!target) return 404;
+          const appRes = await fetch(`http://localhost:4000/corrections/${target.id}/approve`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reviewNote: 'Concurrent approval from session 2' }),
+          });
+          return appRes.status;
+        });
+        expect(apiStatus).toBe(200);
+      } finally {
+        await mgr2Context.close();
+      }
+
+      // Original manager attempts to approve the outdated dialog -> 409 conflict & UI refresh
+      await conflictDialog.getByTestId('btn-approve-correction').click();
+      await mgrPage.getByRole('button', { name: 'Confirm Approval' }).click();
+      await expect(
+        conflictDialog.getByRole('alert').filter({ hasText: /already been reviewed/i }),
+      ).toBeVisible();
+      await expect(conflictDialog.getByTestId('btn-approve-correction')).toHaveCount(0);
+      await expect(conflictDialog.getByTestId('btn-reject-correction')).toHaveCount(0);
+      await expect(conflictDialog).toContainText('Concurrent approval from session 2');
+      await mgrPage.getByRole('button', { name: 'Close dialog' }).click();
     } finally {
       await empContext.close();
       await mgrContext.close();
