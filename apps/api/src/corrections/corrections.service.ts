@@ -45,6 +45,7 @@ type CorrectionWithRelations = CorrectionRequest & {
 @Injectable()
 export class CorrectionsService {
   private readonly defaultTimezone: string;
+  private readonly missingClockoutHours: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -52,6 +53,7 @@ export class CorrectionsService {
     private readonly configService: ConfigService,
   ) {
     this.defaultTimezone = this.configService.get<string>('DEFAULT_TIMEZONE', 'Asia/Colombo');
+    this.missingClockoutHours = Number(this.configService.get('MISSING_CLOCKOUT_HOURS', 16));
   }
 
   private safeMinutes(start: Date, end: Date | null, breaks: Break[]): number | null {
@@ -258,6 +260,17 @@ export class CorrectionsService {
             throw new NotFoundException('Attendance session not found');
           }
 
+          // Active, non-overdue live shifts must be clocked out normally
+          if (
+            session.currentEnd === null &&
+            now.getTime() - session.currentStart.getTime() < this.missingClockoutHours * 3_600_000
+          ) {
+            throwCorrectionConflict(
+              'CORRECTION_ATTENDANCE_CONFLICT',
+              `Active live attendance sessions must be clocked out normally; only overdue open sessions (>= ${this.missingClockoutHours}h) are eligible for missing-clock-out correction`,
+            );
+          }
+
           const existingPending = await tx.correctionRequest.findFirst({
             where: { sessionId: session.id, status: CorrectionStatus.PENDING },
           });
@@ -447,21 +460,40 @@ export class CorrectionsService {
           await acquireEmployeeLock(tx, initial.session.employeeId);
 
           const now = this.clockService.now();
-          const current = await tx.correctionRequest.findUnique({
-            where: { id: correctionId },
-            include: {
-              requester: true,
-              session: { include: { breaks: { orderBy: { start: 'asc' } } } },
-            },
-          });
+          const [current, freshReviewer] = await Promise.all([
+            tx.correctionRequest.findUnique({
+              where: { id: correctionId },
+              include: {
+                requester: true,
+                session: { include: { breaks: { orderBy: { start: 'asc' } } } },
+              },
+            }),
+            tx.employee.findUnique({
+              where: { id: actor.id },
+              include: { team: true },
+            }),
+          ]);
           if (!current) {
             throw new NotFoundException('Correction request not found');
           }
+          if (!freshReviewer) {
+            throw new NotFoundException('Reviewer account not found');
+          }
 
-          assertCanReviewCorrection(actor, {
-            id: current.requesterId,
-            teamId: current.requester.teamId,
-          });
+          assertCanReviewCorrection(
+            {
+              id: freshReviewer.id,
+              email: freshReviewer.email,
+              name: freshReviewer.name,
+              role: freshReviewer.role,
+              teamId: freshReviewer.teamId,
+              teamName: freshReviewer.team.name,
+            },
+            {
+              id: current.requesterId,
+              teamId: current.requester.teamId,
+            },
+          );
 
           if (current.status !== CorrectionStatus.PENDING) {
             throwCorrectionConflict(
@@ -576,21 +608,40 @@ export class CorrectionsService {
           await acquireEmployeeLock(tx, initial.session.employeeId);
 
           const now = this.clockService.now();
-          const current = await tx.correctionRequest.findUnique({
-            where: { id: correctionId },
-            include: {
-              requester: true,
-              session: true,
-            },
-          });
+          const [current, freshReviewer] = await Promise.all([
+            tx.correctionRequest.findUnique({
+              where: { id: correctionId },
+              include: {
+                requester: true,
+                session: true,
+              },
+            }),
+            tx.employee.findUnique({
+              where: { id: actor.id },
+              include: { team: true },
+            }),
+          ]);
           if (!current) {
             throw new NotFoundException('Correction request not found');
           }
+          if (!freshReviewer) {
+            throw new NotFoundException('Reviewer account not found');
+          }
 
-          assertCanReviewCorrection(actor, {
-            id: current.requesterId,
-            teamId: current.requester.teamId,
-          });
+          assertCanReviewCorrection(
+            {
+              id: freshReviewer.id,
+              email: freshReviewer.email,
+              name: freshReviewer.name,
+              role: freshReviewer.role,
+              teamId: freshReviewer.teamId,
+              teamName: freshReviewer.team.name,
+            },
+            {
+              id: current.requesterId,
+              teamId: current.requester.teamId,
+            },
+          );
 
           if (current.status !== CorrectionStatus.PENDING) {
             throwCorrectionConflict(
