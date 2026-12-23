@@ -1,75 +1,29 @@
-# ChronoSync Database & Architecture
+# ChronoSync Architecture
 
-## Entity Relationship Diagram
+> See [erd.md](erd.md) for the full Entity Relationship Diagram and [permission-matrix.md](permission-matrix.md) for endpoint authorization rules.
+
+## System Overview
 
 ```mermaid
-erDiagram
-  Team ||--o{ Employee : "has members"
-  Employee ||--o{ AttendanceSession : "records"
-  Employee ||--o{ CorrectionRequest : "requests"
-  Employee ||--o{ CorrectionRequest : "reviews"
-  Employee ||--o{ AuditEvent : "acts"
-  AttendanceSession ||--o{ Break : "contains"
-  AttendanceSession ||--o{ CorrectionRequest : "targets"
-  AttendanceSession ||--o{ AuditEvent : "logs"
-  CorrectionRequest ||--o{ AuditEvent : "logs"
+flowchart LR
+  Browser["Next.js App Router (apps/web :3000)"] -->|"fetch + credentials: include + Origin"| API["NestJS Modular Monolith (apps/api :4000)"]
+  API -->|"Prisma + SELECT FOR UPDATE / RepeatableRead"| PG[("PostgreSQL 16")]
+```
 
-  Team {
-    uuid id PK
-    string name UK
-    timestamptz createdAt
-  }
-  Employee {
-    uuid id PK
-    uuid teamId FK
-    string name
-    string email UK
-    string passwordHash
-    Role role
-    timestamptz createdAt
-  }
-  AttendanceSession {
-    uuid id PK
-    uuid employeeId FK
-    timestamptz originalStart
-    timestamptz originalEnd
-    timestamptz currentStart
-    timestamptz currentEnd
-    int version
-    timestamptz createdAt
-  }
-  Break {
-    uuid id PK
-    uuid sessionId FK
-    timestamptz start
-    timestamptz end
-  }
-  CorrectionRequest {
-    uuid id PK
-    uuid sessionId FK
-    uuid requesterId FK
-    int baseVersion
-    timestamptz beforeStart
-    timestamptz beforeEnd
-    timestamptz proposedStart
-    timestamptz proposedEnd
-    string reason
-    CorrectionStatus status
-    uuid reviewerId FK
-    string reviewNote
-    timestamptz reviewedAt
-    timestamptz createdAt
-  }
-  AuditEvent {
-    uuid id PK
-    uuid actorId FK
-    uuid sessionId FK
-    uuid correctionId FK
-    string action
-    jsonb before
-    jsonb after
-    timestamptz createdAt
-  }
+ChronoSync is a locally runnable modular monolith:
+- **Frontend (`apps/web`):** Next.js 16 App Router, TypeScript, Tailwind CSS, TanStack Query (`staleTime: 0`), React Hook Form + Zod, Luxon, and Playwright.
+- **Backend (`apps/api`):** NestJS 12 (`AuthModule`, `AttendanceModule`, `CorrectionsModule`, `PrismaModule`, `ClockModule`), Prisma 6.19.3, `bcryptjs`, JWT (`HS256` in `HttpOnly` cookies), `helmet`, and `OriginCheckMiddleware`.
+- **Database (`PostgreSQL 16`):** UTC `TIMESTAMPTZ(3)` columns, partial unique indexes, `btree_gist` exclusion constraints, and immutability/append-only triggers.
+
+## Attendance & Correction State Machines
+
+```mermaid
+stateDiagram-v2
+  [*] --> IDLE
+  IDLE --> WORKING: POST /attendance/clock-in
+  WORKING --> ON_BREAK: POST /attendance/break-start
+  ON_BREAK --> WORKING: POST /attendance/break-end
+  WORKING --> IDLE: POST /attendance/clock-out
 ```
 
 ## Mandatory Database Integrity Constraints
@@ -99,9 +53,9 @@ Implemented in [migration.sql](../apps/api/prisma/migrations/20261223100927_init
 - **Original vs. Effective Timestamps:** Normal `clock-out` initializes both `originalEnd` and `currentEnd` (when `originalEnd` is `NULL`). In contrast, approving a correction for a missing clock-out updates `currentEnd` and `version` **only**, leaving `originalEnd = NULL` to preserve evidence of the missing original clock-out.
 - **Stale Correction Protection:** Correction approval checks `version = baseVersion` (optimistic concurrency control) and atomically increments `version`, rejecting stale approvals with HTTP `409 Conflict`.
 
-## Service-Level Invariants (Deferred to Stage 04–05)
+## Service-Level Invariants (Enforced in Stage 04–05 Services)
 
-The following rules cannot be enforced solely by single-table PostgreSQL constraints and will be enforced transactionally inside the Stage 04–05 NestJS domain services under the per-employee lock:
+The following rules are enforced transactionally inside the NestJS domain services under the per-employee `FOR UPDATE` row lock:
 - Validate all existing breaks are closed and enclosed within `[currentStart, currentEnd]` / `[proposedStart, proposedEnd]`.
 - Reject `clock-out` while an open break exists.
 - Revalidate proposed corrections at approval time (no future timestamps, non-overlapping, enclosed breaks).
@@ -110,13 +64,21 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 - Update correction status, effective timestamps, and `AuditEvent` atomically, mapping constraint/version conflicts to structured HTTP `409`/`400` responses.
 - **16-Hour Threshold Policy:** The 16-hour threshold is a configurable project assumption (`MISSING_CLOCKOUT_HOURS=16`) used to flag open sessions as missing-clock-out warnings; the system never fabricates an automatic clock-out or rejects valid long sessions.
 
-## Timezone & Overnight Policy
+## Timezone, Overnight & Working-Minute Calculation Examples
 
 - All database timestamp columns use `TIMESTAMPTZ(3)` storing UTC instants.
 - Reporting and UI date grouping use IANA timezone identifiers (default: `Asia/Colombo`, `UTC+05:30`) via Luxon.
-- Overnight sessions (e.g., `22:00` to `02:00` next day) are assigned wholly to the local `currentStart` date in the chosen reporting timezone.
-- Worked minutes are computed as `floor((end - start - sum(break_ms)) / 60000)`.
-- Open sessions and missing clock-outs (`currentEnd IS NULL`) have `null` finalized worked minutes (never `0`).
+- Overnight sessions (e.g., `22:00` to `02:00` next day) are assigned wholly to the local effective `currentStart` date in the chosen reporting timezone.
+- Worked minutes are computed as `floor((end - start - sum(break_ms)) / 60000)` (exact milliseconds summed before flooring once).
+- Open sessions and missing clock-outs (`currentEnd IS NULL`) have `null` finalized worked minutes (never `0`), distinct from a completed `0`-minute session (`0m`).
+- **16-Hour Missing-Clock-Out Policy:** `MISSING_CLOCKOUT_HOURS=16` is an application design assumption (not an explicit assessment requirement) used to flag overdue open sessions and enable missing-clock-out correction eligibility without fabricating clock-outs.
+
+| Example | Scenario | Calculation | Finalized `workedMinutes` |
+| --- | --- | --- | --- |
+| **A. Normal** | `09:00–17:00` with `12:00–12:30` break | `(480m - 30m) = 450m` | `450` (`7h 30m`) |
+| **B. Overnight** | `22:00–02:00` (next day), no breaks | `240m` assigned to start's local date | `240` (`4h`) |
+| **C. Missing vs Zero** | Open session (`currentEnd = null`) vs instant clock-out | Open returns `null`; `start === end` returns `0` | `null` vs `0` (`0m`) |
+| **D. Approved Correction** | Original `17:00`, approved effective `17:30`, `30m` break | Before `450m` -> After `480m`; original `17:00` preserved | `480` (`8h`) |
 
 ## Deterministic Demo Fixtures ([seed.ts](../apps/api/prisma/seed.ts))
 

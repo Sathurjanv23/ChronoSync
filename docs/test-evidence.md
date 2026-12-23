@@ -82,5 +82,5 @@
 
 ## 5. Known Limitations & Deferred Items
 
-- Four high-severity `prisma@6.19.3` CLI advisories remain documented in [security.md](file:///c:/Users/User/Desktop/ChronoSync/docs/security.md) (reassessment in Stage 11).
+- Four high-severity `prisma@6.19.3` CLI advisories remain documented in [security.md](security.md) (reassessment in Stage 11).
 - `docs/demo-script.md` and 3–5 minute screen recording are deferred to Stage 10.

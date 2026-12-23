@@ -1,7 +1,7 @@
 # ChronoSync — Requirement Traceability Matrix
 
 > [!NOTE]
-> **Authoritative Requirements Source:** Traced directly against the complete 4-page **Neirah Tech Solution SE-10 Attendance and Timesheet Reconciliation** candidate assessment (`SE-10-Assessment.pdf`, Sections 1–12), alongside the repository specification.
+> **Authoritative Requirements Source:** Traced directly against the complete 4-page **Neirah Tech Solution SE-10 Attendance and Timesheet Reconciliation** candidate assessment (Sections 1–12), alongside the repository specification.
 
 ## Status Legend
 
@@ -58,7 +58,7 @@
 | DEL-01 | Git repository, migrations, seed fixtures, ERD, permission matrix, API docs, AI disclosure | `README.md`, `docs/architecture.md`, `docs/api.md`, `apps/api/prisma/` | `PASS` | — |
 | DEL-02 | Requirement traceability & test evidence | `docs/requirement-traceability.md`, `docs/test-evidence.md` | `PASS` | Finalized in Stage 09. |
 | DEL-03 | Demo script & 3–5 minute screen recording | `docs/demo-script.md` (planned) | `DEFERRED DELIVERABLE` | Deferred to Stage 10 (SE-10 §10); no recording exists yet. |
-| DEL-04 | Original SE-10 PDF compliance cross-check | `SE-10-Assessment.pdf` (§1–§12) | `PASS` | All 4 pages reviewed; functional, security, DB, and test criteria verified. |
+| DEL-04 | Original SE-10 PDF compliance cross-check | SE-10 Assessment (§1–§12) | `PASS` | All 4 pages reviewed; functional, security, DB, and test criteria verified. |
 
 ## 7. Original SE-10 Assessment Section Cross-Check
 

@@ -63,12 +63,9 @@ curl.exe -i -b cookies.txt -c cookies.txt -X POST http://localhost:4000/auth/log
   -H "Origin: http://localhost:3000"
 ```
 
-## Planned Endpoints (Deferred to Stage 04–06)
+## Implemented Endpoints Summary
 
-The following routes are not yet implemented; their authorization policies are prepared in [authorization.policy.ts](../apps/api/src/auth/authorization.policy.ts):
-- **Stage 04 (Attendance):** `GET /attendance/active`, `POST /attendance/clock-in`, `POST /attendance/break-start`, `POST /attendance/break-end`, `POST /attendance/clock-out`, `GET /attendance/history`
-- **Stage 05 (Corrections):** `POST /corrections`, `GET /corrections`, `POST /corrections/:id/approve`, `POST /corrections/:id/reject`, `GET /attendance/:id/audit`
-- **Stage 06 (Reporting):** `GET /attendance/team`, `GET /attendance/export`
+All employee, manager, correction, audit, and reporting routes are implemented and protected by global `AuthGuard`, `RolesGuard`, and [authorization.policy.ts](../apps/api/src/auth/authorization.policy.ts). See [permission-matrix.md](permission-matrix.md) for the full role/scope matrix.
 
 ## Attendance Endpoints (Implemented in Stage 04)
 
