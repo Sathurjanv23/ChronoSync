@@ -160,5 +160,7 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 ## Correction Lifecycle & Reconciliation Policy (Stage 05)
 
 - **Lifecycle:** `PENDING` → (`approve`) → `APPROVED` (updates `currentStart`/`currentEnd`, increments `version`) or (`reject`) → `REJECTED` (session unchanged; unblocks replacement submission).
-- **Missing-Clock-Out Recovery:** Approving a correction on an open session sets `currentEnd` only and keeps `originalEnd = NULL`, with `AuditEvent.after.missingOriginalClockOutRecovered = true`.
+- **Eligibility Policy:** Completed sessions (`currentEnd !== null`) and overdue open sessions (`elapsed >= MISSING_CLOCKOUT_HOURS`, default `16`h) are eligible for correction. Ordinary active live shifts (`currentEnd === null && elapsed < 16h`) must be clocked out normally via `/attendance/clock-out` and are rejected with `409 CORRECTION_ATTENDANCE_CONFLICT`.
+- **In-Transaction Authorization:** `approve` and `reject` re-read both the target `CorrectionRequest` and the reviewer's persisted `Employee` (`role`, `teamId`) inside the `acquireEmployeeLock` transaction before applying any mutation.
+- **Missing-Clock-Out Recovery:** Approving a correction on an overdue open session sets `currentEnd` only and keeps `originalEnd = NULL`, with `AuditEvent.after.missingOriginalClockOutRecovered = true`.
 - **Requirement-to-Test Mapping (`COR-01` .. `COR-28`):** Covered by [corrections.corrections-spec.ts](../apps/api/test/corrections.corrections-spec.ts) (Supertest + PostgreSQL integration tests).
