@@ -306,7 +306,7 @@ export function ManagerCorrectionReviewDialog({
         </Alert>
       ) : detailQuery.data ? (
         <ReviewDialogBody
-          key={`${detailQuery.data.id}:${detailQuery.data.status}:${detailQuery.data.currentVersion}`}
+          key={detailQuery.data.id}
           item={detailQuery.data}
           timezone={timezone}
           onClose={() => onOpenChange(false)}
