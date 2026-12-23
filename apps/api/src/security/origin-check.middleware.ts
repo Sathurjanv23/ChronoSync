@@ -18,10 +18,12 @@ function extractOrigin(urlValue: string): string | null {
  * Policy:
  * - Safe methods (GET, HEAD, OPTIONS) pass through.
  * - Sec-Fetch-Site: cross-site is always rejected on mutations.
- * - If Origin header is present, it must match an allowed origin.
+ * - If Origin header is present (including "null"), it must match an allowed origin.
  * - If Origin is absent and Referer is present, Referer's origin must match an allowed origin.
- * - If both Origin and Referer are absent (e.g., same-origin server proxy or non-browser CLI),
- *   the request is permitted unless Sec-Fetch-Site indicates cross-site.
+ * - If both Origin and Referer are absent on a cookie-authenticated mutation, reject unless
+ *   Sec-Fetch-Site is explicitly "same-origin" (prevents bypassing CSRF checks by stripping headers).
+ * - Unauthenticated non-browser mutations (e.g., initial /auth/login without cookies) with no
+ *   Origin/Referer are permitted unless Sec-Fetch-Site indicates cross-site.
  */
 export function createOriginCheckMiddleware(allowedOrigins: string[]) {
   const allowedSet = new Set(allowedOrigins);
@@ -32,8 +34,11 @@ export function createOriginCheckMiddleware(allowedOrigins: string[]) {
       return;
     }
 
-    const secFetchSite = req.headers['sec-fetch-site'];
-    if (typeof secFetchSite === 'string' && secFetchSite.toLowerCase() === 'cross-site') {
+    const secFetchSiteHeader = req.headers['sec-fetch-site'];
+    const secFetchSite =
+      typeof secFetchSiteHeader === 'string' ? secFetchSiteHeader.toLowerCase() : undefined;
+
+    if (secFetchSite === 'cross-site') {
       next(new ForbiddenException('Cross-site mutation requests are forbidden'));
       return;
     }
@@ -55,6 +60,19 @@ export function createOriginCheckMiddleware(allowedOrigins: string[]) {
         next(new ForbiddenException('Untrusted request referer'));
         return;
       }
+      next();
+      return;
+    }
+
+    const hasCookie =
+      typeof req.headers.cookie === 'string' && req.headers.cookie.trim().length > 0;
+    if (hasCookie && secFetchSite !== 'same-origin') {
+      next(
+        new ForbiddenException(
+          'Origin or Referer header is required for cookie-authenticated mutations',
+        ),
+      );
+      return;
     }
 
     next();

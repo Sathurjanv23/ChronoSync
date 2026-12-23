@@ -59,6 +59,19 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     );
   }
 
+  const cookieSecureRaw =
+    typeof config.COOKIE_SECURE === 'string'
+      ? config.COOKIE_SECURE.trim().toLowerCase()
+      : undefined;
+  const cookieSecure =
+    cookieSecureRaw !== undefined ? cookieSecureRaw === 'true' : nodeEnv === 'production';
+
+  if (cookieSameSiteRaw === 'none' && !cookieSecure) {
+    throw new Error(
+      'Environment validation error: COOKIE_SAMESITE=none requires COOKIE_SECURE=true.',
+    );
+  }
+
   const corsOriginRaw =
     typeof config.CORS_ORIGIN === 'string' && config.CORS_ORIGIN.trim()
       ? config.CORS_ORIGIN.trim()
