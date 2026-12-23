@@ -614,4 +614,70 @@ describe('Time-Zone Aware Attendance Reporting & Secure CSV Export (REP-01 .. RE
     expect(engTeamId).toBeDefined();
     expect(opsTeamId).toBeDefined();
   });
+
+  it('Stage 06 Review: Employee multi-page history matches employee CSV export 100% and same-day sessions aggregate cleanly', async () => {
+    // Add a second session on 2026-12-15 for emp1 (19:00-20:00 = 60m)
+    await prisma.attendanceSession.create({
+      data: {
+        employeeId: emp1Id,
+        originalStart: colomboUtc('2026-12-15T19:00:00'),
+        originalEnd: colomboUtc('2026-12-15T20:00:00'),
+        currentStart: colomboUtc('2026-12-15T19:00:00'),
+        currentEnd: colomboUtc('2026-12-15T20:00:00'),
+        version: 1,
+      },
+    });
+
+    // Fetch all pages of /attendance/history with pageSize=1
+    const allHistoryItems: Array<{
+      id: string;
+      localDate: string;
+      breakMinutes: number;
+      workedMinutes: number | null;
+      status: string;
+      correctionStatus: string | null;
+    }> = [];
+    for (let page = 1; page <= 3; page++) {
+      const pageRes = await request(app.getHttpServer())
+        .get(
+          `/attendance/history?from=2026-12-15&to=2026-12-16&timezone=Asia/Colombo&page=${page}&pageSize=1`,
+        )
+        .set('Cookie', emp1Cookie)
+        .expect(200);
+      expect(pageRes.body.total).toBe(3);
+      allHistoryItems.push(...pageRes.body.items);
+    }
+
+    const csvRes = await request(app.getHttpServer())
+      .get('/attendance/export?from=2026-12-15&to=2026-12-16&timezone=Asia/Colombo')
+      .set('Cookie', emp1Cookie)
+      .expect(200);
+    const csvRows = parseRfc4180Csv(csvRes.text);
+    expect(csvRows).toHaveLength(4); // header + 3 emp1 rows
+
+    for (let i = 0; i < allHistoryItems.length; i++) {
+      const h = allHistoryItems[i];
+      const c = csvRows[i + 1];
+      expect(c[0]).toBe(h.id);
+      expect(c[4]).toBe(h.localDate);
+      expect(c[10]).toBe(String(h.breakMinutes));
+      expect(c[11]).toBe(h.workedMinutes === null ? '' : String(h.workedMinutes));
+      expect(c[12]).toBe(h.status);
+      expect(c[13]).toBe(h.correctionStatus ?? 'NONE');
+    }
+
+    // Verify dailyTotals aggregates both 2026-12-15 sessions for emp1 (450 + 60 = 510)
+    const teamRep = await request(app.getHttpServer())
+      .get(
+        `/attendance/team?from=2026-12-15&to=2026-12-16&timezone=Asia/Colombo&employeeId=${emp1Id}`,
+      )
+      .set('Cookie', mgrEngCookie)
+      .expect(200);
+    const dec15Daily = teamRep.body.dailyTotals.find(
+      (d: { localDate: string }) => d.localDate === '2026-12-15',
+    );
+    expect(dec15Daily.sessionCount).toBe(2);
+    expect(dec15Daily.completedCount).toBe(2);
+    expect(dec15Daily.workedMinutes).toBe(510);
+  });
 });
