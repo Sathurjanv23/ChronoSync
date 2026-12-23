@@ -37,7 +37,7 @@
 - **Narration:** "In My Attendance, original and effective timestamps remain distinct. Normal shifts subtract exact break milliseconds—here 09:00 to 17:00 minus a 30-minute break equals 450 minutes—while overnight shifts are assigned to their local start date, and incomplete shifts show an em dash rather than zero."
 
 ### `01:40–02:20` — Employee Correction (`450 -> 480` Minutes)
-- **Actions:** Show `kasun.emp`'s `2026-12-15` pending correction on `/employee/corrections` (or submit on a completed session without a pending request: e.g., `17:00 -> 17:30`, reason `"Stayed 30m extra for deployment handoff"`). Click **Details** to show `7h 30m` before vs `8h (+30 min)` proposed.
+- **Actions:** On `/employee/corrections`, open `kasun.emp`'s existing seeded `2026-12-15` `PENDING` correction (`17:00 -> 17:30`, `"Stayed 30 minutes extra to finish deployment handoff."`) — **do not** attempt to submit a duplicate pending request on `2026-12-15`. Click **Details** to show `7h 30m` (`450m`) before vs `8h (+30 min)` (`480m`) proposed. (If demonstrating a fresh submission instead, use a completed session that has `correctionStatus: None`, such as `dinesh.idle`'s newly clocked-out shift.)
 - **Narration:** "Kasun's December 15 session has a pending correction proposing to extend clock-out from 17:00 to 17:30, increasing net work from 450 to 480 minutes while preserving the original 17:00 timestamp."
 
 ### `02:20–03:10` — Manager Login, Review & Approval
