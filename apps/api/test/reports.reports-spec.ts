@@ -680,4 +680,31 @@ describe('Time-Zone Aware Attendance Reporting & Secure CSV Export (REP-01 .. RE
     expect(dec15Daily.completedCount).toBe(2);
     expect(dec15Daily.workedMinutes).toBe(510);
   });
+
+  it('Stage 08 Review: GET /attendance/team returns complete teamMembers scoped to manager team without sensitive fields', async () => {
+    const res = await request(app.getHttpServer())
+      .get(`/attendance/team?page=1&pageSize=1&employeeId=${emp1Id}`)
+      .set('Cookie', mgrEngCookie)
+      .expect(200);
+
+    expect(res.body.items).toHaveLength(1);
+    expect(Array.isArray(res.body.teamMembers)).toBe(true);
+    const memberIds = res.body.teamMembers.map((m: { id: string }) => m.id);
+    // Engineering manager sees Engineering employees (emp1, emp2) and never Operations employee (empOps)
+    expect(memberIds).toContain(emp1Id);
+    expect(memberIds).toContain(emp2Id);
+    expect(memberIds).not.toContain(empOpsId);
+
+    for (const member of res.body.teamMembers as Array<Record<string, unknown>>) {
+      expect(Object.keys(member).sort()).toEqual(['id', 'name']);
+      expect(member.passwordHash).toBeUndefined();
+      expect(member.email).toBeUndefined();
+    }
+
+    // Employee role cannot access /attendance/team
+    await request(app.getHttpServer())
+      .get('/attendance/team')
+      .set('Cookie', emp1Cookie)
+      .expect(403);
+  });
 });
