@@ -28,6 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const clearSessionState = React.useCallback(
     (expiredMessage?: string) => {
       setUser(null);
+      void queryClient.cancelQueries().then(() => queryClient.clear());
       queryClient.clear();
       if (expiredMessage) {
         setSessionExpiredMessage(expiredMessage);
@@ -84,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = React.useCallback(
     async (email: string, password: string): Promise<AuthUser> => {
+      await queryClient.cancelQueries();
       queryClient.clear();
       setSessionExpiredMessage(null);
       const data = await apiClient.auth.login(email, password);

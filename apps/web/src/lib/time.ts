@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import type { ActiveAttendanceResponse } from '@/types/api';
 
 export const DEFAULT_TIMEZONE = 'Asia/Colombo';
 
@@ -113,4 +114,37 @@ export function getTodayLocalDate(timezone: string): string {
 
 export function getDaysAgoLocalDate(days: number, timezone: string): string {
   return DateTime.now().setZone(timezone).minus({ days }).toFormat('yyyy-LL-dd');
+}
+
+export function computeLiveTimerSeconds(
+  active: Pick<
+    ActiveAttendanceResponse,
+    'state' | 'asOf' | 'activeBreak' | 'provisionalNetMilliseconds'
+  >,
+  elapsedSinceSyncMs: number,
+): { netWorkSeconds: number; activeBreakSeconds: number } {
+  if (active.state === 'IDLE') {
+    return { netWorkSeconds: 0, activeBreakSeconds: 0 };
+  }
+
+  const safeDeltaMs = Math.max(0, elapsedSinceSyncMs);
+
+  if (active.state === 'ON_BREAK' && active.activeBreak) {
+    const breakElapsedAtAsOfMs = Math.max(
+      0,
+      Date.parse(active.asOf) - Date.parse(active.activeBreak.start),
+    );
+    return {
+      netWorkSeconds: Math.max(0, Math.floor(active.provisionalNetMilliseconds / 1000)),
+      activeBreakSeconds: Math.max(0, Math.floor((breakElapsedAtAsOfMs + safeDeltaMs) / 1000)),
+    };
+  }
+
+  return {
+    netWorkSeconds: Math.max(
+      0,
+      Math.floor((active.provisionalNetMilliseconds + safeDeltaMs) / 1000),
+    ),
+    activeBreakSeconds: 0,
+  };
 }

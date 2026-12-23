@@ -27,9 +27,12 @@ export interface ActiveAttendanceResponse {
   currentStart: string | null;
   activeBreak: ActiveBreak | null;
   completedBreakMinutes: number;
+  completedBreakMilliseconds: number;
   asOf: string;
   provisionalElapsedMinutes: number;
+  provisionalElapsedMilliseconds: number;
   provisionalNetMinutes: number;
+  provisionalNetMilliseconds: number;
   missingClockOutWarning: boolean;
 }
 

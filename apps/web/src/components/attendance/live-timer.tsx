@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { formatStopwatchSeconds } from '@/lib/time';
+import { computeLiveTimerSeconds, formatStopwatchSeconds } from '@/lib/time';
 import type { ActiveAttendanceResponse } from '@/types/api';
 
 interface LiveTimerProps {
@@ -14,9 +14,9 @@ function LiveTimerSynced({ active }: { active: ActiveAttendanceResponse }) {
   React.useEffect(() => {
     if (active.state === 'IDLE') return;
 
-    const receivedAtMs = Date.now();
+    const syncPerfMs = performance.now();
     const tick = () => {
-      setElapsedSinceSyncMs(Math.max(0, Date.now() - receivedAtMs));
+      setElapsedSinceSyncMs(Math.max(0, performance.now() - syncPerfMs));
     };
 
     const intervalId = window.setInterval(tick, 1000);
@@ -49,22 +49,10 @@ function LiveTimerSynced({ active }: { active: ActiveAttendanceResponse }) {
     );
   }
 
-  const estimatedServerNowMs = Date.parse(active.asOf) + elapsedSinceSyncMs;
-  const startMs = Date.parse(active.currentStart);
-  const completedBreakSec = active.completedBreakMinutes * 60;
-
-  let netWorkSeconds = 0;
-  let activeBreakSeconds = 0;
-
-  if (active.state === 'ON_BREAK' && active.activeBreak) {
-    const breakStartMs = Date.parse(active.activeBreak.start);
-    const elapsedBeforeBreakSec = Math.max(0, Math.floor((breakStartMs - startMs) / 1000));
-    netWorkSeconds = Math.max(0, elapsedBeforeBreakSec - completedBreakSec);
-    activeBreakSeconds = Math.max(0, Math.floor((estimatedServerNowMs - breakStartMs) / 1000));
-  } else {
-    const elapsedSec = Math.max(0, Math.floor((estimatedServerNowMs - startMs) / 1000));
-    netWorkSeconds = Math.max(0, elapsedSec - completedBreakSec);
-  }
+  const { netWorkSeconds, activeBreakSeconds } = computeLiveTimerSeconds(
+    active,
+    elapsedSinceSyncMs,
+  );
 
   return (
     <div className="space-y-1.5">
@@ -96,7 +84,7 @@ function LiveTimerSynced({ active }: { active: ActiveAttendanceResponse }) {
 export function LiveTimer({ active }: LiveTimerProps) {
   return (
     <LiveTimerSynced
-      key={`${active.asOf}:${active.state}:${active.sessionId ?? 'none'}:${active.activeBreak?.id ?? 'none'}`}
+      key={`${active.asOf}:${active.state}:${active.sessionId ?? 'none'}:${active.activeBreak?.id ?? 'none'}:${active.provisionalNetMilliseconds}`}
       active={active}
     />
   );
