@@ -1,3 +1,70 @@
 # ChronoSync
 
-Employee attendance, break tracking, correction workflow, and reporting system.
+Employee attendance, break tracking, correction workflow, and reporting modular monolith.
+
+## Tech Stack
+
+- **Web**: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui
+- **API**: NestJS, TypeScript, Prisma (Stage 02), PostgreSQL
+- **Tooling**: npm workspaces, ESLint, Prettier, GitHub Actions
+
+## Prerequisites
+
+- Node.js 24 LTS (`>=24.0.0`)
+- npm (`>=10.0.0`)
+- Docker Desktop / PostgreSQL (for database stages)
+
+## Quickstart
+
+```powershell
+# 1. Copy environment template
+Copy-Item .env.example .env
+
+# 2. Start PostgreSQL via Docker Compose
+docker compose up -d --wait
+
+# 3. Install dependencies from lockfile
+npm ci
+
+# 4. Generate Prisma client, deploy migrations, and seed demo fixtures
+npm run prisma:generate --workspace=apps/api
+npm run db:migrate
+npm run db:seed
+
+# 5. Run development servers (API on :4000, Web on :3000)
+npm run dev
+```
+
+## Available Root Scripts
+
+- `npm run dev` — Run `apps/api` and `apps/web` concurrently
+- `npm run dev:api` — Run NestJS API in watch mode
+- `npm run dev:web` — Run Next.js web app in dev mode
+- `npm run lint` — Run ESLint across all workspaces
+- `npm run typecheck` — Run TypeScript typechecking (`tsc --noEmit`) across all workspaces
+- `npm run build` — Build `apps/api` and `apps/web`
+- `npm run test` — Run unit tests across workspaces
+- `npm run test:db` — Run PostgreSQL constraint integration tests against `TEST_DATABASE_URL` (`chronosync_test`)
+- `npm run db:migrate` — Deploy Prisma migrations (`prisma migrate deploy`)
+- `npm run db:seed` — Seed deterministic demo fixtures (skips if teams already exist)
+- `npm run db:reset` — Truncate and re-seed local demo/test database (blocked when `NODE_ENV=production` or on non-local/non-demo DBs)
+- `npm run format:check` — Verify Prettier formatting
+
+## Demo Credentials (Fictional)
+
+Password for all demo accounts: `DemoPass123!`
+
+- **Engineering Manager:** `nadia.manager@chronosync.demo`
+- **Engineering Employees:** `kasun.emp@chronosync.demo`, `amaya.emp@chronosync.demo`, `dinesh.idle@chronosync.demo` (idle)
+- **Operations Manager:** `rohan.manager@chronosync.demo`
+- **Operations Employees:** `tharindu.emp@chronosync.demo`, `sajini.emp@chronosync.demo`
+
+## Architecture & Stage 02 Scope
+
+- See [docs/architecture.md](docs/architecture.md) for the ERD, PostgreSQL constraints, locking strategy, timezone policy, and demo fixtures.
+- See [docs/security.md](docs/security.md) for dependency audit findings (`prisma@6.19.3`) and mitigations.
+- `apps/web` `test` script remains a Stage 01 placeholder until frontend/E2E tests are added in Stage 07–09.
+
+## AI Assistance Disclosure
+
+AI coding assistance (Antigravity) was used to scaffold the workspace configuration, review dependency advisories, and verify build/lint/test tooling. All architectural decisions, dependency upgrades, and verification outputs were independently reviewed and executed by the candidate.
