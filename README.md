@@ -45,3 +45,12 @@ apps/
   api/   # NestJS backend
   web/   # Next.js App Router frontend
 ```
+
+## Stage 01 Placeholders & Deferred Scope
+
+- `db:migrate`, `db:seed`, `db:reset`, Docker Compose, and PostgreSQL integration are deferred to **Stage 02 — Database**.
+- `apps/web` `test` script is a Stage 01 placeholder; frontend and E2E tests (Playwright) are deferred to **Stage 07–09**.
+
+## AI Assistance Disclosure
+
+AI coding assistance (Antigravity) was used to scaffold the workspace configuration, review dependency advisories, and verify build/lint/test tooling. All architectural decisions, dependency upgrades, and verification outputs were independently reviewed and executed by the candidate.
