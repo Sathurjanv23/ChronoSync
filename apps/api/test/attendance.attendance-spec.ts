@@ -10,6 +10,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { ClockService } from '../src/common/clock/clock.service';
+import { PrismaService } from '../src/prisma/prisma.service';
 
 const TEST_JWT_SECRET = 'test-only-super-secret-jwt-signing-key-32-chars-min';
 const TEST_DEMO_PASS = 'DemoPass123!';
@@ -343,7 +344,7 @@ describe('Transactional Attendance Engine (ATT-01 .. ATT-24)', () => {
 
     expect(co.body.workedMinutes).toBe(450);
     expect(co.body.breakMinutes).toBe(30);
-    expect(co.body.version).toBe(2);
+    expect(co.body.version).toBe(4);
     expect(co.body.state).toBe('IDLE');
 
     await request(app.getHttpServer())
@@ -524,5 +525,158 @@ describe('Transactional Attendance Engine (ATT-01 .. ATT-24)', () => {
 
     const breaks = await prisma.break.findMany({ where: { session: { employeeId: emp1Id } } });
     expect(breaks).toHaveLength(1);
+
+    const breakAudits = await prisma.auditEvent.findMany({
+      where: { actorId: emp1Id, action: 'BREAK_START' },
+    });
+    expect(breakAudits).toHaveLength(1);
+  });
+
+  it('Stage 04 Review: Controlled audit failure rolls back session mutation atomically', async () => {
+    const prismaService = app.get(PrismaService);
+    const origTx = prismaService.$transaction.bind(prismaService);
+    const origDelegate = prismaService.$transaction;
+
+    // Intercept $transaction once to force auditEvent.create to fail after attendanceSession.create
+    (prismaService as unknown as { $transaction: typeof origDelegate }).$transaction = (async (
+      fn: (tx: unknown) => Promise<unknown>,
+      opts?: unknown,
+    ) => {
+      (prismaService as unknown as { $transaction: typeof origDelegate }).$transaction =
+        origDelegate;
+      return origTx(
+        async (tx) => {
+          tx.auditEvent.create = (() => {
+            throw new Error('Simulated audit insert failure');
+          }) as typeof tx.auditEvent.create;
+          return fn(tx);
+        },
+        opts as Parameters<typeof origTx>[1],
+      );
+    }) as typeof origDelegate;
+
+    await request(app.getHttpServer())
+      .post('/attendance/clock-in')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(500);
+
+    const sessionsAfter = await prisma.attendanceSession.findMany({
+      where: { employeeId: emp1Id },
+    });
+    const auditsAfter = await prisma.auditEvent.findMany({ where: { actorId: emp1Id } });
+    expect(sessionsAfter).toHaveLength(0);
+    expect(auditsAfter).toHaveLength(0);
+  });
+
+  it('Stage 04 Review: Repeated break-end, concurrent break-end/clock-out, backward clock, 0-minute completed, and invalid history params', async () => {
+    // 1. Completed 0-minute session vs incomplete null session
+    testClock.setColombo('2026-12-19T09:00:00');
+    await request(app.getHttpServer())
+      .post('/attendance/clock-in')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(201);
+    const zeroCo = await request(app.getHttpServer())
+      .post('/attendance/clock-out')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(200);
+    expect(zeroCo.body.workedMinutes).toBe(0);
+
+    // 2. Start new session & break, then test backward clock and repeated break-end
+    testClock.setColombo('2026-12-20T09:00:00');
+    await request(app.getHttpServer())
+      .post('/attendance/clock-in')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(201);
+
+    // Backward clock on break-start rejected
+    testClock.setColombo('2026-12-20T08:00:00');
+    await request(app.getHttpServer())
+      .post('/attendance/break-start')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(400);
+
+    testClock.setColombo('2026-12-20T10:00:00');
+    await request(app.getHttpServer())
+      .post('/attendance/break-start')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(200);
+
+    testClock.setColombo('2026-12-20T10:15:00');
+    await request(app.getHttpServer())
+      .post('/attendance/break-end')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(200);
+
+    // Repeated break-end rejected
+    const repBe = await request(app.getHttpServer())
+      .post('/attendance/break-end')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(409);
+    expect(repBe.body.code).toBe('NO_ACTIVE_BREAK');
+
+    // Backward clock on clock-out rejected
+    testClock.setColombo('2026-12-20T08:30:00');
+    await request(app.getHttpServer())
+      .post('/attendance/clock-out')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(400);
+
+    // 3. Concurrent break-end and clock-out on ON_BREAK session
+    testClock.setColombo('2026-12-20T11:00:00');
+    await request(app.getHttpServer())
+      .post('/attendance/break-start')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({})
+      .expect(200);
+
+    testClock.setColombo('2026-12-20T11:30:00');
+    const [beRes, coRes] = await Promise.all([
+      request(app.getHttpServer())
+        .post('/attendance/break-end')
+        .set('Cookie', emp1Cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({}),
+      request(app.getHttpServer())
+        .post('/attendance/clock-out')
+        .set('Cookie', emp1Cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({}),
+    ]);
+
+    expect(beRes.status).toBe(200);
+    expect([200, 409]).toContain(coRes.status);
+
+    // 4. Invalid date range and excessive pagination rejected
+    await request(app.getHttpServer())
+      .get('/attendance/history?from=2026-12-25&to=2026-12-20')
+      .set('Cookie', emp1Cookie)
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/attendance/history?pageSize=101')
+      .set('Cookie', emp1Cookie)
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/attendance/history?page=0')
+      .set('Cookie', emp1Cookie)
+      .expect(400);
   });
 });
