@@ -134,3 +134,13 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 
 - Cross-table validation (ensuring all breaks are enclosed within `[proposedStart, proposedEnd]` and closed before approving a correction, and enforcing the 16-hour missing clock-out threshold) is **not** enforced by PostgreSQL constraints; it will be enforced in the Stage 04–05 NestJS domain services inside per-employee locked transactions.
 - `prisma` (`6.19.3`) carries 4 high-severity dev-only advisories in `@prisma/config` (`deepmerge-ts`, `effect`); production runtime (`npm audit --omit=dev`) has `0` vulnerabilities.
+
+## Permission Matrix
+
+| Capability / Endpoint | Public | Employee | Manager | Enforcement |
+| --- | --- | --- | --- | --- |
+| `GET /health`, `POST /auth/login`, `POST /auth/logout` | Yes | Yes | Yes | `@Public()` (+ `LoginRateLimitGuard` on login) |
+| `GET /auth/me` | No (401) | Own profile | Own profile | Global `AuthGuard` + PostgreSQL lookup |
+| Own attendance & clock/break mutations *(Stage 04)* | No (401) | Own records | Own records | `AuthGuard` + `assertSelfAccess` *(prepared)* |
+| Submit correction request *(Stage 05)* | No (401) | Own sessions | Own sessions | `AuthGuard` + `assertSelfAccess` *(prepared)* |
+| Team attendance, CSV export, approve/reject *(Stage 05–06)* | No (401) | No (403) | Assigned team only; cannot self-approve | `RolesGuard` + `assertManagerTeamScope` / `assertCanReviewCorrection` *(prepared)* |
