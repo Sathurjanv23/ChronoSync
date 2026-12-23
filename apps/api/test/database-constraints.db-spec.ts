@@ -97,37 +97,45 @@ describe('PostgreSQL Schema & Integrity Constraints (Integration)', () => {
     }
   });
 
-  it('enforces at most one open attendance session per employee under concurrent inserts', async () => {
+  it('enforces at most one open attendance session per employee under independent concurrent connections', async () => {
     const t1 = new Date('2026-12-20T04:00:00.000Z');
     const t2 = new Date('2026-12-20T04:05:00.000Z');
 
-    const results = await Promise.allSettled([
-      prisma.attendanceSession.create({
-        data: {
-          employeeId: empId,
-          originalStart: t1,
-          currentStart: t1,
-        },
-      }),
-      prisma.attendanceSession.create({
-        data: {
-          employeeId: empId,
-          originalStart: t2,
-          currentStart: t2,
-        },
-      }),
-    ]);
+    const clientA = new PrismaClient({ datasources: { db: { url: testDbUrl } } });
+    const clientB = new PrismaClient({ datasources: { db: { url: testDbUrl } } });
+    await Promise.all([clientA.$connect(), clientB.$connect()]);
 
-    const fulfilled = results.filter((r) => r.status === 'fulfilled');
-    const rejected = results.filter((r) => r.status === 'rejected');
+    try {
+      const results = await Promise.allSettled([
+        clientA.attendanceSession.create({
+          data: {
+            employeeId: empId,
+            originalStart: t1,
+            currentStart: t1,
+          },
+        }),
+        clientB.attendanceSession.create({
+          data: {
+            employeeId: empId,
+            originalStart: t2,
+            currentStart: t2,
+          },
+        }),
+      ]);
 
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
 
-    const openCount = await prisma.attendanceSession.count({
-      where: { employeeId: empId, currentEnd: null },
-    });
-    expect(openCount).toBe(1);
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+
+      const openCount = await prisma.attendanceSession.count({
+        where: { employeeId: empId, currentEnd: null },
+      });
+      expect(openCount).toBe(1);
+    } finally {
+      await Promise.all([clientA.$disconnect(), clientB.$disconnect()]);
+    }
   });
 
   it('enforces at most one open break per attendance session', async () => {
@@ -384,5 +392,114 @@ describe('PostgreSQL Schema & Integrity Constraints (Integration)', () => {
 
     const rolledBackTeam = await prisma.team.findUnique({ where: { name: 'Rolled Back Team' } });
     expect(rolledBackTeam).toBeNull();
+  });
+
+  it('allows adjacent half-open attendance intervals and adjacent breaks, and rejects overlapping corrected intervals', async () => {
+    const s1 = await prisma.attendanceSession.create({
+      data: {
+        employeeId: empId,
+        originalStart: new Date('2026-12-20T04:00:00.000Z'),
+        originalEnd: new Date('2026-12-20T08:00:00.000Z'),
+        currentStart: new Date('2026-12-20T04:00:00.000Z'),
+        currentEnd: new Date('2026-12-20T08:00:00.000Z'),
+      },
+    });
+
+    // Adjacent session [08:00, 12:00) must succeed
+    const s2 = await prisma.attendanceSession.create({
+      data: {
+        employeeId: empId,
+        originalStart: new Date('2026-12-20T08:00:00.000Z'),
+        originalEnd: new Date('2026-12-20T12:00:00.000Z'),
+        currentStart: new Date('2026-12-20T08:00:00.000Z'),
+        currentEnd: new Date('2026-12-20T12:00:00.000Z'),
+      },
+    });
+
+    // Adjacent breaks [05:00, 05:15) and [05:15, 05:30) must succeed
+    await prisma.break.create({
+      data: {
+        sessionId: s1.id,
+        start: new Date('2026-12-20T05:00:00.000Z'),
+        end: new Date('2026-12-20T05:15:00.000Z'),
+      },
+    });
+    await prisma.break.create({
+      data: {
+        sessionId: s1.id,
+        start: new Date('2026-12-20T05:15:00.000Z'),
+        end: new Date('2026-12-20T05:30:00.000Z'),
+      },
+    });
+
+    // Updating s1 currentEnd to overlap s2 must fail
+    await expect(
+      prisma.attendanceSession.update({
+        where: { id: s1.id },
+        data: { currentEnd: new Date('2026-12-20T09:00:00.000Z'), version: 2 },
+      }),
+    ).rejects.toThrow();
+
+    const s1After = await prisma.attendanceSession.findUniqueOrThrow({ where: { id: s1.id } });
+    expect(s1After.currentEnd?.toISOString()).toBe('2026-12-20T08:00:00.000Z');
+    expect(s2.id).toBeDefined();
+  });
+
+  it('rejects invalid review-state combinations and preserves originalEnd NULL when correcting missing clock-out', async () => {
+    const start = new Date('2026-12-20T04:00:00.000Z');
+    const session = await prisma.attendanceSession.create({
+      data: {
+        employeeId: empId,
+        originalStart: start,
+        originalEnd: null,
+        currentStart: start,
+        currentEnd: null,
+      },
+    });
+
+    // PENDING with reviewerId must fail
+    await expect(
+      prisma.correctionRequest.create({
+        data: {
+          sessionId: session.id,
+          requesterId: empId,
+          baseVersion: 1,
+          beforeStart: start,
+          beforeEnd: null,
+          proposedStart: start,
+          proposedEnd: new Date('2026-12-20T12:00:00.000Z'),
+          reason: 'Invalid pending with reviewer',
+          status: CorrectionStatus.PENDING,
+          reviewerId: mgrId,
+        },
+      }),
+    ).rejects.toThrow();
+
+    // APPROVED without reviewerId/reviewedAt must fail
+    await expect(
+      prisma.correctionRequest.create({
+        data: {
+          sessionId: session.id,
+          requesterId: empId,
+          baseVersion: 1,
+          beforeStart: start,
+          beforeEnd: null,
+          proposedStart: start,
+          proposedEnd: new Date('2026-12-20T12:00:00.000Z'),
+          reason: 'Invalid approved without reviewer',
+          status: CorrectionStatus.APPROVED,
+        },
+      }),
+    ).rejects.toThrow();
+
+    // Approving a missing-clock-out correction updates currentEnd only, keeping originalEnd NULL
+    const correctedEnd = new Date('2026-12-20T12:00:00.000Z');
+    const updated = await prisma.attendanceSession.update({
+      where: { id: session.id },
+      data: { currentEnd: correctedEnd, version: 2 },
+    });
+    expect(updated.originalEnd).toBeNull();
+    expect(updated.currentEnd?.toISOString()).toBe(correctedEnd.toISOString());
+    expect(updated.version).toBe(2);
   });
 });
