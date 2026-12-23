@@ -73,3 +73,6 @@ jobs:
 
       - name: Authentication integration tests
         run: npm run test:auth
+
+      - name: Attendance integration tests
+        run: npm run test:attendance
