@@ -35,4 +35,23 @@ Verified via `npm explain prisma`, `npm explain @prisma/config`, `npm explain de
 - **Mitigations:**
   - `prisma` CLI is only executed in developer/CI environments against trusted local configuration (`schema.prisma`), never on untrusted user input.
   - PostgreSQL is bound to `127.0.0.1:5432` in local Docker Compose.
-- **Final-release reassessment:** Before tagging the final release (`dev` → `main` in Stage 11), re-run `npm audit` and `npm audit --omit=dev` to check whether a patched Prisma 6.x/7.x release or verified upgrade resolves `GHSA-ggr8-5vv4-36mx` and `GHSA-7589-6fvf-x4pw`.
+- **Final-release reassessment (Stage 11, 2026-12-23):** Re-verified via `npm audit`, `npm audit --omit=dev`, `npm ls`, `npm explain`, and `npm view prisma dist-tags --json`. `prisma@6.19.3` remains the latest 6.x release; `prisma@7.10.1` (`prev`) still depends on `effect@3.20.0` (`<=3.22.0`); and `prisma@8.0.1` (`latest`) is a major breaking release. No safe non-breaking remediation exists without major-version migration or unverified overrides. The 4 CLI-scoped high-severity advisories remain open and disclosed as a release risk; the application is not claimed to be vulnerability-free.
+
+## Authentication & Request Security Controls (Stage 03)
+
+- **Password & Timing:** `bcryptjs` hashes; dummy hash comparison on unknown emails; identical `401 Invalid email or password` response.
+- **JWT & Cookies:** `HS256` signed JWT (`sub`, `iss`, `aud`, `exp`) in `HttpOnly`, `SameSite=Lax` (configurable), `Secure` in production, `Path=/` cookie. Startup validation rejects `COOKIE_SAMESITE=none` without `COOKIE_SECURE=true`. Logout clears the cookie only (no server-side revocation list).
+- **Validation & Headers:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`), `helmet()`, `100kb` JSON/URL-encoded body limit.
+- **CORS & CSRF Origin Policy:** Credentialed CORS restricted to `CORS_ORIGIN` (wildcards rejected at startup). `OriginCheckMiddleware` rejects `Sec-Fetch-Site: cross-site`, `Origin: null`, and untrusted `Origin`/`Referer` on all `POST`/`PUT`/`PATCH`/`DELETE` requests with `403`. Cookie-authenticated mutations with both `Origin` and `Referer` absent are also rejected (`403`) unless `Sec-Fetch-Site: same-origin` is present; non-browser CLI tools (e.g., `curl`) testing cookie-authenticated mutations must send `-H "Origin: http://localhost:3000"`.
+- **Rate Limiting:** `LoginRateLimitGuard` limits `POST /auth/login` to `LOGIN_RATE_LIMIT_MAX` (default `10`) requests per `LOGIN_RATE_LIMIT_TTL_MS` (default `60000` ms) keyed by socket-derived `req.ip` (ignores spoofed `X-Forwarded-For`), returns `429` + `Retry-After`, and prunes expired entries (bounded at `10,000` buckets).
+- **Known Limitations:** In-memory login rate limiter is per-process (suitable for single-instance modular monolith; Redis would be needed for multi-instance horizontal scaling). Stateless logout does not invalidate an intercepted token before `exp`.
+
+## Authentication Requirement-to-Test Mapping (`AUTH-01` .. `AUTH-19`)
+
+- `AUTH-01`..`AUTH-11`, `AUTH-15`..`AUTH-19`: Covered by Supertest + PostgreSQL integration tests in [auth.auth-spec.ts](../apps/api/test/auth.auth-spec.ts).
+- `AUTH-12`..`AUTH-14`: Covered by guard and policy unit tests in [authorization.policy.spec.ts](../apps/api/src/auth/authorization.policy.spec.ts) (business endpoint integration tests deferred to Stage 04–06).
+
+## CSV Formula Injection Mitigation & Limitations (Stage 06)
+
+- `sanitizeCsvText` prefixes `'` when text cells start with `=`, `+`, `-`, `@`, `\t`, `\r`, or leading whitespace/control characters followed by `=`, `+`, `-`, `@`.
+- **Limitation:** Prefixing `'` is a widely used defense-in-depth convention for Excel/LibreOffice/Google Sheets, though spreadsheet viewer behavior can vary by client/locale and does not replace avoiding untrusted formula evaluation on the viewer side.
