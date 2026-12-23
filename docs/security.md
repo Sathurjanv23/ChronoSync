@@ -50,3 +50,8 @@ Verified via `npm explain prisma`, `npm explain @prisma/config`, `npm explain de
 
 - `AUTH-01`..`AUTH-11`, `AUTH-15`..`AUTH-19`: Covered by Supertest + PostgreSQL integration tests in [auth.auth-spec.ts](../apps/api/test/auth.auth-spec.ts).
 - `AUTH-12`..`AUTH-14`: Covered by guard and policy unit tests in [authorization.policy.spec.ts](../apps/api/src/auth/authorization.policy.spec.ts) (business endpoint integration tests deferred to Stage 04–06).
+
+## CSV Formula Injection Mitigation & Limitations (Stage 06)
+
+- `sanitizeCsvText` prefixes `'` when text cells start with `=`, `+`, `-`, `@`, `\t`, `\r`, or leading whitespace/control characters followed by `=`, `+`, `-`, `@`.
+- **Limitation:** Prefixing `'` is a widely used defense-in-depth convention for Excel/LibreOffice/Google Sheets, though spreadsheet viewer behavior can vary by client/locale and does not replace avoiding untrusted formula evaluation on the viewer side.
