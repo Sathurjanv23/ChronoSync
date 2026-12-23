@@ -12,6 +12,10 @@ test.describe('ChronoSync Auth UI Redesign (Sign In & Account Access)', () => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await expect(page.getByTestId('carousel-headline')).toHaveText('Smart Attendance Tracking');
 
+    // Verify no visible pagination dots, arrows, or Pause/Play button exist
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await expect(page.getByTestId('carousel-toggle')).toHaveCount(0);
+
     // Verify all 4 carousel WebP images load with valid dimensions
     const carouselImages = page.locator('[data-testid^="carousel-slide-"] img');
     await expect(carouselImages).toHaveCount(4);
@@ -29,37 +33,36 @@ test.describe('ChronoSync Auth UI Redesign (Sign In & Account Access)', () => {
     await page.screenshot({ path: 'test-results/screenshots/signin-desktop.png' });
     await page.screenshot({ path: 'test-results/screenshots/carousel-1-attendance-tracking.png' });
 
-    // Verify automatic 2500ms carousel transition to State 2
+    // Verify automatic 2500ms carousel rotation through States 2, 3, and 4
     await expect(page.getByTestId('carousel-headline')).toHaveText('Timesheet Reconciliation', {
       timeout: 5000,
     });
-    await expect(page.getByTestId('carousel-slide-timesheet-reconciliation')).toHaveAttribute(
-      'data-active',
-      'true',
-    );
-    await page.waitForTimeout(750);
+    await page.waitForTimeout(700);
     await page.screenshot({
       path: 'test-results/screenshots/carousel-2-timesheet-reconciliation.png',
     });
 
-    // Pause carousel and verify tab switching for States 3 and 4
-    const toggleBtn = page.getByTestId('carousel-toggle');
-    await toggleBtn.click();
-    await expect(toggleBtn).toHaveAttribute('aria-label', 'Play showcase carousel');
-
-    await page.getByRole('tab', { name: 'Show Team Attendance Management' }).click();
-    await expect(page.getByTestId('carousel-headline')).toHaveText('Team Attendance Management');
-    await page.waitForTimeout(750);
+    await expect(page.getByTestId('carousel-headline')).toHaveText('Team Attendance Management', {
+      timeout: 5000,
+    });
+    await page.waitForTimeout(700);
     await page.screenshot({ path: 'test-results/screenshots/carousel-3-team-management.png' });
 
-    await page.getByRole('tab', { name: 'Show Reports & Audit History' }).click();
-    await expect(page.getByTestId('carousel-headline')).toHaveText('Reports & Audit History');
-    await page.waitForTimeout(750);
+    await expect(page.getByTestId('carousel-headline')).toHaveText('Reports & Audit History', {
+      timeout: 5000,
+    });
+    await page.waitForTimeout(700);
     await page.screenshot({ path: 'test-results/screenshots/carousel-4-reports-audit.png' });
 
-    // Resume carousel
-    await toggleBtn.click();
-    await expect(toggleBtn).toHaveAttribute('aria-label', 'Pause showcase carousel');
+    // Verify hover and keyboard focus pause the carousel
+    const showcasePanel = page.getByTestId('auth-showcase-panel');
+    await expect(showcasePanel).toHaveAttribute('data-paused', 'false');
+    await showcasePanel.hover();
+    await expect(showcasePanel).toHaveAttribute('data-paused', 'true');
+    await page.mouse.move(1200, 450);
+    await expect(showcasePanel).toHaveAttribute('data-paused', 'false');
+    await showcasePanel.focus();
+    await expect(showcasePanel).toHaveAttribute('data-paused', 'true');
 
     // Inline validation
     await page.getByRole('button', { name: 'Sign in' }).click();

@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import Image from 'next/image';
-import { Pause, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ShowcaseSlide {
@@ -53,15 +52,11 @@ const CAROUSEL_INTERVAL_MS = 2500;
 export function AuthShowcasePanel() {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [exitingIndex, setExitingIndex] = React.useState<number | null>(null);
-  const [isPaused, setIsPaused] = React.useState(false);
+  const [isHovered, setIsHovered] = React.useState(false);
+  const [isFocused, setIsFocused] = React.useState(false);
+  const [isManuallyPaused, setIsManuallyPaused] = React.useState(false);
 
-  const advanceTo = React.useCallback((nextIndex: number) => {
-    setActiveIndex((prev) => {
-      if (prev === nextIndex) return prev;
-      setExitingIndex(prev);
-      return nextIndex;
-    });
-  }, []);
+  const isPaused = isHovered || isFocused || isManuallyPaused;
 
   React.useEffect(() => {
     if (isPaused) return;
@@ -87,49 +82,42 @@ export function AuthShowcasePanel() {
 
   return (
     <section
+      role="region"
+      aria-roledescription="carousel"
       aria-label="ChronoSync platform highlights"
-      className="relative hidden flex-col items-center justify-between overflow-hidden border-r border-[#DCE4E1] bg-[#F8FAF9] px-10 py-10 lg:flex"
+      tabIndex={0}
+      data-testid="auth-showcase-panel"
+      data-paused={isPaused ? 'true' : 'false'}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setIsFocused(false);
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === ' ' || event.key.toLowerCase() === 'p') {
+          event.preventDefault();
+          setIsManuallyPaused((prev) => !prev);
+        }
+      }}
+      className="relative hidden flex-col items-center justify-center gap-6 overflow-hidden border-r border-[#DCE4E1] bg-[#F8FAF9] px-10 py-12 focus-visible:ring-2 focus-visible:ring-[#14795C] focus-visible:outline-none focus-visible:ring-inset lg:flex"
     >
-      {/* Top bar with subtle slide controls */}
-      <div className="flex w-full items-center justify-between">
-        <div className="flex items-center gap-1.5" role="tablist" aria-label="Showcase slides">
-          {SLIDES.map((slide, idx) => {
-            const isCurrent = idx === activeIndex;
-            return (
-              <button
-                key={slide.id}
-                type="button"
-                role="tab"
-                aria-selected={isCurrent}
-                aria-label={`Show ${slide.headline}`}
-                onClick={() => advanceTo(idx)}
-                className={cn(
-                  'h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none',
-                  isCurrent ? 'w-6 bg-[#14795C]' : 'w-2 bg-[#112D29]/20 hover:bg-[#14795C]/50',
-                )}
-              />
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsPaused((prev) => !prev)}
-          aria-label={isPaused ? 'Play showcase carousel' : 'Pause showcase carousel'}
-          aria-pressed={isPaused}
-          data-testid="carousel-toggle"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DCE4E1] bg-white text-slate-600 shadow-2xs transition-colors hover:bg-[#EEF2F1] hover:text-slate-900"
-        >
-          {isPaused ? (
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-        </button>
-      </div>
+      {/* Keyboard-accessible pause mechanism without persistent visible controls */}
+      <button
+        type="button"
+        onClick={() => setIsManuallyPaused((prev) => !prev)}
+        aria-label={isManuallyPaused ? 'Play showcase carousel' : 'Pause showcase carousel'}
+        aria-pressed={isManuallyPaused}
+        data-testid="carousel-sr-toggle"
+        className="sr-only"
+      >
+        {isManuallyPaused ? 'Play showcase carousel' : 'Pause showcase carousel'}
+      </button>
 
       {/* Vertical Carousel Stage (top-to-bottom slide) */}
-      <div className="relative my-4 h-[290px] w-full max-w-[340px] overflow-hidden">
+      <div className="relative h-[300px] w-full max-w-[340px] overflow-hidden">
         {SLIDES.map((slide, idx) => {
           const isCurrent = idx === activeIndex;
           const isExiting = idx === exitingIndex && idx !== activeIndex;
