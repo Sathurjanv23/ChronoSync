@@ -20,10 +20,18 @@ Employee attendance, break tracking, correction workflow, and reporting modular 
 # 1. Copy environment template
 Copy-Item .env.example .env
 
-# 2. Install dependencies from lockfile
+# 2. Start PostgreSQL via Docker Compose
+docker compose up -d --wait
+
+# 3. Install dependencies from lockfile
 npm ci
 
-# 3. Run development servers (API on :4000, Web on :3000)
+# 4. Generate Prisma client, deploy migrations, and seed demo fixtures
+npm run prisma:generate --workspace=apps/api
+npm run db:migrate
+npm run db:seed
+
+# 5. Run development servers (API on :4000, Web on :3000)
 npm run dev
 ```
 
@@ -36,20 +44,26 @@ npm run dev
 - `npm run typecheck` — Run TypeScript typechecking (`tsc --noEmit`) across all workspaces
 - `npm run build` — Build `apps/api` and `apps/web`
 - `npm run test` — Run unit tests across workspaces
+- `npm run test:db` — Run PostgreSQL constraint integration tests against `TEST_DATABASE_URL` (`chronosync_test`)
+- `npm run db:migrate` — Deploy Prisma migrations (`prisma migrate deploy`)
+- `npm run db:seed` — Seed deterministic demo fixtures (skips if teams already exist)
+- `npm run db:reset` — Truncate and re-seed local demo/test database (blocked when `NODE_ENV=production` or on non-local/non-demo DBs)
 - `npm run format:check` — Verify Prettier formatting
 
-## Project Structure
+## Demo Credentials (Fictional)
 
-```text
-apps/
-  api/   # NestJS backend
-  web/   # Next.js App Router frontend
-```
+Password for all demo accounts: `DemoPass123!`
 
-## Stage 01 Placeholders & Deferred Scope
+- **Engineering Manager:** `nadia.manager@chronosync.demo`
+- **Engineering Employees:** `kasun.emp@chronosync.demo`, `amaya.emp@chronosync.demo`, `dinesh.idle@chronosync.demo` (idle)
+- **Operations Manager:** `rohan.manager@chronosync.demo`
+- **Operations Employees:** `tharindu.emp@chronosync.demo`, `sajini.emp@chronosync.demo`
 
-- `db:migrate`, `db:seed`, `db:reset`, Docker Compose, and PostgreSQL integration are deferred to **Stage 02 — Database**.
-- `apps/web` `test` script is a Stage 01 placeholder; frontend and E2E tests (Playwright) are deferred to **Stage 07–09**.
+## Architecture & Stage 02 Scope
+
+- See [docs/architecture.md](docs/architecture.md) for the ERD, PostgreSQL constraints, locking strategy, timezone policy, and demo fixtures.
+- See [docs/security.md](docs/security.md) for dependency audit findings (`prisma@6.19.3`) and mitigations.
+- `apps/web` `test` script remains a Stage 01 placeholder until frontend/E2E tests are added in Stage 07–09.
 
 ## AI Assistance Disclosure
 

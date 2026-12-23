@@ -19,6 +19,7 @@
     "format": "prettier --write \"apps/**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "test": "npm run test --workspace=apps/api && npm run test --workspace=apps/web",
+    "test:db": "npm run test:db --workspace=apps/api",
     "db:migrate": "npm run db:migrate --workspace=apps/api --if-present",
     "db:seed": "npm run db:seed --workspace=apps/api --if-present",
     "db:reset": "npm run db:reset --workspace=apps/api --if-present"

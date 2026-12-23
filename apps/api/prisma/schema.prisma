@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  MANAGER
+}
+
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Team {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String     @unique
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  employees Employee[]
+}
+
+model Employee {
+  id                 String              @id @default(uuid()) @db.Uuid
+  teamId             String              @db.Uuid
+  team               Team                @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  name               String
+  email              String              @unique
+  passwordHash       String
+  role               Role                @default(EMPLOYEE)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  sessions           AttendanceSession[]
+  requestedReviews   CorrectionRequest[] @relation("CorrectionRequester")
+  reviewedRequests   CorrectionRequest[] @relation("CorrectionReviewer")
+  auditEvents        AuditEvent[]
+
+  @@index([teamId])
+}
+
+model AttendanceSession {
+  id                 String              @id @default(uuid()) @db.Uuid
+  employeeId         String              @db.Uuid
+  employee           Employee            @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  originalStart      DateTime            @db.Timestamptz(3)
+  originalEnd        DateTime?           @db.Timestamptz(3)
+  currentStart       DateTime            @db.Timestamptz(3)
+  currentEnd         DateTime?           @db.Timestamptz(3)
+  version            Int                 @default(1)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  breaks             Break[]
+  correctionRequests CorrectionRequest[]
+  auditEvents        AuditEvent[]
+
+  @@index([employeeId, currentStart])
+}
+
+model Break {
+  id        String            @id @default(uuid()) @db.Uuid
+  sessionId String            @db.Uuid
+  session   AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  start     DateTime          @db.Timestamptz(3)
+  end       DateTime?         @db.Timestamptz(3)
+
+  @@index([sessionId, start])
+}
+
+model CorrectionRequest {
+  id            String            @id @default(uuid()) @db.Uuid
+  sessionId     String            @db.Uuid
+  session       AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  requesterId   String            @db.Uuid
+  requester     Employee          @relation("CorrectionRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  baseVersion   Int
+  beforeStart   DateTime          @db.Timestamptz(3)
+  beforeEnd     DateTime?         @db.Timestamptz(3)
+  proposedStart DateTime          @db.Timestamptz(3)
+  proposedEnd   DateTime          @db.Timestamptz(3)
+  reason        String
+  status        CorrectionStatus  @default(PENDING)
+  reviewerId    String?           @db.Uuid
+  reviewer      Employee?         @relation("CorrectionReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  reviewNote    String?
+  reviewedAt    DateTime?         @db.Timestamptz(3)
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  auditEvents   AuditEvent[]
+
+  @@index([sessionId, status])
+  @@index([requesterId, createdAt])
+}
+
+model AuditEvent {
+  id           String             @id @default(uuid()) @db.Uuid
+  actorId      String             @db.Uuid
+  actor        Employee           @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  sessionId    String             @db.Uuid
+  session      AttendanceSession  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  correctionId String?            @db.Uuid
+  correction   CorrectionRequest? @relation(fields: [correctionId], references: [id], onDelete: Restrict)
+  action       String
+  before       Json?
+  after        Json?
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@index([sessionId, createdAt])
+  @@index([actorId, createdAt])
+}
