@@ -2,12 +2,15 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import type { AttendanceHistoryQuery } from '@/types/api';
+import { useAuth } from '@/lib/auth-context';
+import type { AttendanceHistoryQuery, TeamAttendanceQuery } from '@/types/api';
 
 export const attendanceKeys = {
   all: ['attendance'] as const,
   active: () => [...attendanceKeys.all, 'active'] as const,
   history: (query: AttendanceHistoryQuery) => [...attendanceKeys.all, 'history', query] as const,
+  team: (userId: string | undefined, query: TeamAttendanceQuery) =>
+    [...attendanceKeys.all, 'team', userId ?? 'anon', query] as const,
   audit: (sessionId: string) => [...attendanceKeys.all, 'audit', sessionId] as const,
 };
 
@@ -24,6 +27,15 @@ export function useAttendanceHistory(query: AttendanceHistoryQuery) {
   return useQuery({
     queryKey: attendanceKeys.history(query),
     queryFn: ({ signal }) => apiClient.attendance.getHistory(query, signal),
+  });
+}
+
+export function useTeamReport(query: TeamAttendanceQuery) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: attendanceKeys.team(user?.id, query),
+    queryFn: ({ signal }) => apiClient.attendance.getTeamReport(query, signal),
+    enabled: user?.role === 'MANAGER',
   });
 }
 

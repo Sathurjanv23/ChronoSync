@@ -50,10 +50,10 @@ test.describe('ChronoSync Employee Workspace (Real API + PostgreSQL)', () => {
     await page.goto('/employee');
     await expect(page).toHaveURL(/\/login$/);
 
-    // Verify Manager role redirects to /manager entry screen
+    // Verify Manager role redirects to /manager workspace
     await loginThroughUi(page, MANAGER_EMAIL, DEMO_PASS);
     await expect(page).toHaveURL(/\/manager$/);
-    await expect(page.getByText('Stage 08 Pending')).toBeVisible();
+    await expect(page.getByText('Engineering Overview')).toBeVisible();
     await page.getByRole('button', { name: 'Sign out' }).first().click();
     await expect(page).toHaveURL(/\/login$/);
 

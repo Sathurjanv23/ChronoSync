@@ -6,12 +6,29 @@ const DEFAULT_TEST_DB_URL =
   'postgresql://chronosync:chronosync@localhost:5432/chronosync_test?schema=public';
 
 function getTestDatabaseUrl(): string {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing E2E database reset when NODE_ENV=production.');
+  }
+
   const url = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DB_URL;
-  const parsed = new URL(url);
-  const dbName = parsed.pathname.replace(/^\//, '');
-  if (!dbName.endsWith('_test')) {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('Invalid TEST_DATABASE_URL; refusing E2E reset.');
+  }
+
+  const allowedHosts = new Set(['localhost', '127.0.0.1', 'postgres']);
+  if (!allowedHosts.has(parsed.hostname)) {
     throw new Error(
-      `Refusing to reset non-test database "${dbName}". TEST_DATABASE_URL must target a *_test database.`,
+      `Refusing E2E reset on non-local host "${parsed.hostname}". Only localhost, 127.0.0.1, or postgres are permitted.`,
+    );
+  }
+
+  const dbName = parsed.pathname.replace(/^\//, '');
+  if (dbName === 'chronosync' || !dbName.endsWith('_test')) {
+    throw new Error(
+      `Refusing E2E reset on non-test database "${dbName}". TEST_DATABASE_URL must target an isolated *_test database.`,
     );
   }
   return url;
@@ -104,6 +121,35 @@ async function main(): Promise<void> {
         },
       });
     }
+
+    // Add a deterministic 450-minute completed session for amaya.emp (2026-12-11)
+    // for the end-to-end employee-to-manager 450 -> 480 reconciliation test.
+    const amaya = await prisma.employee.findUniqueOrThrow({
+      where: { email: 'amaya.emp@chronosync.demo' },
+    });
+    const amayaStart = DateTime.fromISO('2026-12-11T09:00:00', { zone: DEMO_TIMEZONE })
+      .toUTC()
+      .toJSDate();
+    const amayaEnd = DateTime.fromISO('2026-12-11T17:00:00', { zone: DEMO_TIMEZONE })
+      .toUTC()
+      .toJSDate();
+    const amayaSession = await prisma.attendanceSession.create({
+      data: {
+        employeeId: amaya.id,
+        originalStart: amayaStart,
+        originalEnd: amayaEnd,
+        currentStart: amayaStart,
+        currentEnd: amayaEnd,
+        version: 1,
+      },
+    });
+    await prisma.break.create({
+      data: {
+        sessionId: amayaSession.id,
+        start: DateTime.fromISO('2026-12-11T12:00:00', { zone: DEMO_TIMEZONE }).toUTC().toJSDate(),
+        end: DateTime.fromISO('2026-12-11T12:30:00', { zone: DEMO_TIMEZONE }).toUTC().toJSDate(),
+      },
+    });
   } finally {
     await prisma.$disconnect();
   }

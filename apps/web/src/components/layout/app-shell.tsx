@@ -6,11 +6,13 @@ import { usePathname } from 'next/navigation';
 import {
   Clock,
   FileBarChart2,
+  FileCheck2,
   FileEdit,
   History,
   LayoutDashboard,
   LogOut,
   Menu,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -31,12 +33,22 @@ const EMPLOYEE_NAV_ITEMS: NavItem[] = [
   { href: '/employee/reports', label: 'My Reports', icon: FileBarChart2 },
 ];
 
+const MANAGER_NAV_ITEMS: NavItem[] = [
+  { href: '/manager', label: 'Overview', icon: LayoutDashboard },
+  { href: '/manager/attendance', label: 'Team Attendance', icon: Users },
+  { href: '/manager/corrections', label: 'Review Corrections', icon: FileCheck2 },
+  { href: '/manager/reports', label: 'Reports', icon: FileBarChart2 },
+];
+
 const ROUTE_TITLES: Record<string, string> = {
   '/employee': 'Overview',
   '/employee/attendance': 'My Attendance',
   '/employee/corrections': 'My Corrections',
   '/employee/reports': 'My Reports',
-  '/manager': 'Manager Workspace',
+  '/manager': 'Manager Overview',
+  '/manager/attendance': 'Team Attendance',
+  '/manager/corrections': 'Review Corrections',
+  '/manager/reports': 'Team Reports',
 };
 
 function getInitials(name: string): string {
@@ -53,7 +65,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const pageTitle = ROUTE_TITLES[pathname] ?? 'ChronoSync';
-  const navItems = user?.role === 'EMPLOYEE' ? EMPLOYEE_NAV_ITEMS : [];
+  const navItems =
+    user?.role === 'MANAGER'
+      ? MANAGER_NAV_ITEMS
+      : user?.role === 'EMPLOYEE'
+        ? EMPLOYEE_NAV_ITEMS
+        : [];
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -93,7 +110,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Primary navigation" className="flex-1 space-y-1 px-3 py-4">
         {navItems.map((item) => {
           const isActive =
-            item.href === '/employee' ? pathname === '/employee' : pathname.startsWith(item.href);
+            item.href === '/employee' || item.href === '/manager'
+              ? pathname === item.href
+              : pathname.startsWith(item.href);
           const Icon = item.icon;
           return (
             <Link

@@ -169,3 +169,84 @@ export interface AttendanceAuditResponse {
   sessionId: string;
   events: AuditEventItem[];
 }
+
+export interface CanonicalReportRow {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  teamId: string;
+  teamName: string;
+  localDate: string;
+  timezone: string;
+  originalStart: string;
+  originalEnd: string | null;
+  currentStart: string;
+  currentEnd: string | null;
+  originalLocalStart: string;
+  originalLocalEnd: string | null;
+  effectiveLocalStart: string;
+  effectiveLocalEnd: string | null;
+  version: number;
+  breakMinutes: number;
+  workedMinutes: number | null;
+  status: AttendanceStatus;
+  isIncomplete: boolean;
+  isOverdue: boolean;
+  missingOriginalClockOut: boolean;
+  correctionStatus: CorrectionStatus | null;
+  hasApprovedCorrection: boolean;
+}
+
+export interface DailyEmployeeTotal {
+  localDate: string;
+  employeeId: string;
+  employeeName: string;
+  sessionCount: number;
+  completedCount: number;
+  incompleteCount: number;
+  breakMinutes: number;
+  workedMinutes: number | null;
+}
+
+export interface ReportSummaryTotals {
+  totalRecords: number;
+  completedCount: number;
+  activeCount: number;
+  overdueCount: number;
+  incompleteCount: number;
+  totalWorkedMinutes: number | null;
+  totalBreakMinutes: number;
+  pendingCorrectionCount: number;
+  approvedCorrectedSessionCount: number;
+}
+
+export interface TeamMemberOption {
+  id: string;
+  name: string;
+}
+
+export interface TeamAttendanceReportResponse {
+  teamId: string;
+  teamName: string;
+  teamMembers: TeamMemberOption[];
+  timezone: string;
+  asOf: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  summary: ReportSummaryTotals;
+  dailyTotals: DailyEmployeeTotal[];
+  items: CanonicalReportRow[];
+}
+
+export interface TeamAttendanceQuery extends AttendanceHistoryQuery {
+  employeeId?: string;
+}
+
+export interface ApproveCorrectionRequest {
+  reviewNote?: string;
+}
+
+export interface RejectCorrectionRequest {
+  reviewNote: string;
+}
