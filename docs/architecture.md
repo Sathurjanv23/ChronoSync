@@ -148,6 +148,10 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 ## Attendance State Machine & Rounding Policy (Stage 04)
 
 - **State Machine:** `IDLE` → (`clock-in`) → `WORKING` → (`break-start`) → `ON_BREAK` → (`break-end`) → `WORKING` → (`clock-out`) → `IDLE` (session closed).
+- **Session Versioning Contract (`AttendanceSession.version`):**
+  - `clock-in` initializes `version = 1`.
+  - Every subsequent state-changing mutation (`break-start`, `break-end`, `clock-out`, and Stage 05 `correctionApprove`) atomically increments `version` by `+1`.
+  - Stage 05 correction approval checks `version === baseVersion`, ensuring any intervening break or clock mutation invalidates stale correction requests with `409 Conflict`.
 - **Minute-Rounding Policy:** Sum exact closed break milliseconds first, subtract from `(currentEnd - currentStart)` milliseconds, and apply `Math.floor(netMs / 60000)`. Individual breaks are never rounded before subtraction.
 - **Active vs. Overdue Incomplete Sessions:** Open sessions younger than `MISSING_CLOCKOUT_HOURS` (`16`h) report `status: 'ACTIVE'`; open sessions at or beyond `16`h report `status: 'OVERDUE'` and `missingClockOutWarning: true` on `/attendance/active`. Neither is auto-closed, and both return `workedMinutes: null`.
 - **Requirement-to-Test Mapping (`ATT-01` .. `ATT-24`):** Covered by [time-calculations.spec.ts](../apps/api/src/common/time/time-calculations.spec.ts) (pure unit tests) and [attendance.attendance-spec.ts](../apps/api/test/attendance.attendance-spec.ts) (Supertest + PostgreSQL integration tests).
