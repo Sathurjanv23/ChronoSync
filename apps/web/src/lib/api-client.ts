@@ -1,5 +1,6 @@
 import type {
   ActiveAttendanceResponse,
+  ApproveCorrectionRequest,
   AttendanceAuditResponse,
   AttendanceHistoryQuery,
   AttendanceHistoryResponse,
@@ -9,6 +10,9 @@ import type {
   CorrectionListResponse,
   CreateCorrectionRequest,
   ListCorrectionsQuery,
+  RejectCorrectionRequest,
+  TeamAttendanceQuery,
+  TeamAttendanceReportResponse,
 } from '@/types/api';
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(
@@ -217,8 +221,24 @@ export const apiClient = {
       });
       return apiRequest<AttendanceHistoryResponse>(`/attendance/history${qs}`, { signal });
     },
+    getTeamReport(
+      query: TeamAttendanceQuery,
+      signal?: AbortSignal,
+    ): Promise<TeamAttendanceReportResponse> {
+      const qs = buildQueryString({
+        from: query.from,
+        to: query.to,
+        timezone: query.timezone,
+        status: query.status,
+        correctionStatus: query.correctionStatus,
+        employeeId: query.employeeId,
+        page: query.page,
+        pageSize: query.pageSize,
+      });
+      return apiRequest<TeamAttendanceReportResponse>(`/attendance/team${qs}`, { signal });
+    },
     async exportCsv(
-      query: Omit<AttendanceHistoryQuery, 'page' | 'pageSize'>,
+      query: Omit<TeamAttendanceQuery, 'page' | 'pageSize'>,
       signal?: AbortSignal,
     ): Promise<{ blob: Blob; filename: string }> {
       const qs = buildQueryString({
@@ -227,6 +247,7 @@ export const apiClient = {
         timezone: query.timezone,
         status: query.status,
         correctionStatus: query.correctionStatus,
+        employeeId: query.employeeId,
       });
       const res = await fetch(`${API_BASE_URL}/attendance/export${qs}`, {
         method: 'GET',
@@ -272,6 +293,18 @@ export const apiClient = {
     },
     create(payload: CreateCorrectionRequest): Promise<CorrectionItem> {
       return apiRequest<CorrectionItem>('/corrections', {
+        method: 'POST',
+        body: payload,
+      });
+    },
+    approve(id: string, payload: ApproveCorrectionRequest = {}): Promise<CorrectionItem> {
+      return apiRequest<CorrectionItem>(`/corrections/${id}/approve`, {
+        method: 'POST',
+        body: payload,
+      });
+    },
+    reject(id: string, payload: RejectCorrectionRequest): Promise<CorrectionItem> {
+      return apiRequest<CorrectionItem>(`/corrections/${id}/reject`, {
         method: 'POST',
         body: payload,
       });

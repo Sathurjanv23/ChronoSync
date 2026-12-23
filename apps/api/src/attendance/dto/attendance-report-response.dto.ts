@@ -130,12 +130,23 @@ export class ReportSummaryTotalsDto {
   approvedCorrectedSessionCount!: number;
 }
 
+export class TeamMemberOptionDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class TeamAttendanceReportResponseDto {
   @ApiProperty()
   teamId!: string;
 
   @ApiProperty()
   teamName!: string;
+
+  @ApiProperty({ type: [TeamMemberOptionDto] })
+  teamMembers!: TeamMemberOptionDto[];
 
   @ApiProperty({ example: 'Asia/Colombo' })
   timezone!: string;

@@ -21,6 +21,7 @@ import {
   DailyEmployeeTotalDto,
   ReportSummaryTotalsDto,
   TeamAttendanceReportResponseDto,
+  TeamMemberOptionDto,
 } from './dto/attendance-report-response.dto';
 import { AttendanceHistoryResponseDto } from './dto/attendance-response.dto';
 
@@ -70,6 +71,7 @@ export class AttendanceReportingService {
   ): Promise<{
     teamId: string;
     teamName: string;
+    teamMembers: TeamMemberOptionDto[];
     timezone: string;
     asOf: Date;
     rows: CanonicalReportRowDto[];
@@ -325,6 +327,14 @@ export class AttendanceReportingService {
         return {
           teamId: targetTeamId,
           teamName: targetTeamName,
+          teamMembers:
+            scope === 'TEAM'
+              ? await tx.employee.findMany({
+                  where: { teamId: targetTeamId },
+                  select: { id: true, name: true },
+                  orderBy: { name: 'asc' },
+                })
+              : [],
           timezone,
           asOf,
           rows: projected,
@@ -405,6 +415,7 @@ export class AttendanceReportingService {
     return {
       teamId: report.teamId,
       teamName: report.teamName,
+      teamMembers: report.teamMembers,
       timezone: report.timezone,
       asOf: report.asOf.toISOString(),
       page,
