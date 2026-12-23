@@ -256,6 +256,11 @@ describe('Transactional Attendance Engine (ATT-01 .. ATT-24)', () => {
       .expect(409);
     expect(noBrk.body.code).toBe('NO_ACTIVE_BREAK');
 
+    const breaksBeforeStart = await prisma.break.count();
+    const auditsBeforeBreak = await prisma.auditEvent.count({ where: { actorId: emp1Id } });
+    expect(breaksBeforeStart).toBe(0);
+    expect(auditsBeforeBreak).toBe(1);
+
     testClock.setColombo('2026-12-20T12:00:00');
     const brkStart = await request(app.getHttpServer())
       .post('/attendance/break-start')

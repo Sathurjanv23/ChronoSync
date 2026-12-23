@@ -26,9 +26,9 @@ function getTestDatabaseUrl(): string {
   }
 
   const dbName = parsed.pathname.replace(/^\//, '');
-  if (dbName === 'chronosync' || !dbName.endsWith('_test')) {
+  if (dbName !== 'chronosync_test') {
     throw new Error(
-      `Refusing E2E reset on non-test database "${dbName}". TEST_DATABASE_URL must target an isolated *_test database.`,
+      `Refusing E2E reset on database "${dbName}". Only the explicitly approved "chronosync_test" database is permitted.`,
     );
   }
   return url;
