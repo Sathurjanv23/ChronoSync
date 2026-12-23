@@ -35,6 +35,7 @@ export function configureApp(app: INestApplication): void {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept'],
+    exposedHeaders: ['Content-Disposition'],
   });
 
   app.useGlobalPipes(

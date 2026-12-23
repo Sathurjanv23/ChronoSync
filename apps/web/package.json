@@ -8,19 +8,27 @@
     "start": "next start --port 3000",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"No web tests configured yet (deferred to Stage 07-09)\""
+    "test": "node --test src/lib/time.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.26",
+    "@tanstack/react-query": "^5.108.9",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "0.511.0",
+    "luxon": "^3.7.2",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwind-merge": "3.3.0"
+    "react-hook-form": "^7.94.0",
+    "tailwind-merge": "3.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "4.3.5",
+    "@types/luxon": "^3.7.6",
     "@types/node": "24.0.3",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

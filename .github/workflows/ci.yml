@@ -82,3 +82,9 @@ jobs:
 
       - name: Reporting and CSV export integration tests
         run: npm run test:reports
+
+      - name: Install Playwright Chromium
+        run: npx --workspace=apps/web playwright install chromium --with-deps
+
+      - name: Frontend Playwright E2E tests
+        run: npm run test:e2e

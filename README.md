@@ -43,7 +43,8 @@ npm run dev
 - `npm run lint` — Run ESLint across all workspaces
 - `npm run typecheck` — Run TypeScript typechecking (`tsc --noEmit`) across all workspaces
 - `npm run build` — Build `apps/api` and `apps/web`
-- `npm run test` — Run unit tests across workspaces (`apps/api` unit + auth policy tests)
+- `npm run test` — Run unit tests across workspaces (`apps/api` unit + auth policy tests, `apps/web` time utility unit tests)
+- `npm run test:e2e` — Run Playwright real-browser E2E tests (`WEB-01`..`WEB-20`) against `apps/web`, `apps/api`, and `chronosync_test`
 - `npm run test:db` — Run PostgreSQL constraint integration tests against `TEST_DATABASE_URL` (`chronosync_test`)
 - `npm run test:auth` — Run authentication & request-security Supertest integration tests (`AUTH-01`..`AUTH-19`) against `chronosync_test`
 - `npm run test:attendance` — Run transactional attendance Supertest integration tests (`ATT-01`..`ATT-24`) against `chronosync_test`
@@ -63,12 +64,17 @@ Password for all demo accounts: `DemoPass123!`
 - **Operations Manager:** `rohan.manager@chronosync.demo`
 - **Operations Employees:** `tharindu.emp@chronosync.demo`, `sajini.emp@chronosync.demo`
 
-## Architecture & Stage 02 Scope
+## Architecture & Documentation
 
-- See [docs/architecture.md](docs/architecture.md) for the ERD, PostgreSQL constraints, permission matrix, locking strategy, timezone policy, and demo fixtures.
+- See [docs/architecture.md](docs/architecture.md) for the ERD, PostgreSQL constraints, permission matrix, locking strategy, timezone policy, frontend architecture, and demo fixtures.
 - See [docs/api.md](docs/api.md) for authentication endpoints, cookie/JWT configuration, and local `curl`/Swagger testing.
 - See [docs/security.md](docs/security.md) for dependency audit findings (`prisma@6.19.3`) and request-security controls.
-- `apps/web` `test` script remains a Stage 01 placeholder until frontend/E2E tests are added in Stage 07–09.
+- Stage 07 implements the Employee Workspace (`/login`, `/employee`, `/employee/attendance`, `/employee/corrections`, `/employee/reports`) and a protected `/manager` entry screen; the full Manager Workspace is deferred to Stage 08.
+
+### Frontend Setup & Playwright E2E
+
+- **API Connection Strategy:** The Next.js App Router frontend (`http://localhost:3000`) sends direct credentialed `fetch` requests (`credentials: 'include'`) to `NEXT_PUBLIC_API_URL` (`http://localhost:4000`). Use `localhost` consistently (avoid mixing `localhost` and `127.0.0.1`) so `HttpOnly` `SameSite=Lax` cookies and `OriginCheckMiddleware` work identically.
+- **Run Playwright E2E:** Ensure Docker PostgreSQL is running and `npm run build` has been executed, then run `npm run test:e2e` (resets and seeds `chronosync_test` automatically via `apps/web/e2e/global-setup.ts`).
 
 ## AI Assistance Disclosure
 

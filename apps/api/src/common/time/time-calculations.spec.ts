@@ -83,5 +83,22 @@ describe('Time Calculations (Pure)', () => {
     expect(prov.elapsedMinutes).toBe(240);
     expect(prov.completedBreakMinutes).toBe(30);
     expect(prov.netWorkingMinutes).toBe(210);
+    expect(prov.elapsedMilliseconds).toBe(240 * 60_000);
+    expect(prov.completedBreakMilliseconds).toBe(30 * 60_000);
+    expect(prov.netWorkingMilliseconds).toBe(210 * 60_000);
+  });
+
+  it('tracks exact millisecond durations across 90-second and multi-partial-minute breaks', () => {
+    const start = colombo('2026-12-15T09:00:00');
+    const asOf = colombo('2026-12-15T09:10:00');
+    const prov = calculateProvisionalElapsed(start, asOf, [
+      { start: colombo('2026-12-15T09:02:00'), end: colombo('2026-12-15T09:02:40') },
+      { start: colombo('2026-12-15T09:05:00'), end: colombo('2026-12-15T09:05:50') },
+    ]);
+    expect(prov.completedBreakMilliseconds).toBe(90_000);
+    expect(prov.completedBreakMinutes).toBe(1);
+    expect(prov.elapsedMilliseconds).toBe(600_000);
+    expect(prov.netWorkingMilliseconds).toBe(510_000);
+    expect(prov.netWorkingMinutes).toBe(8);
   });
 });

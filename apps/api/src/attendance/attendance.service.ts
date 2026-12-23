@@ -55,9 +55,12 @@ export class AttendanceService {
         currentStart: null,
         activeBreak: null,
         completedBreakMinutes: 0,
+        completedBreakMilliseconds: 0,
         asOf: asOf.toISOString(),
         provisionalElapsedMinutes: 0,
+        provisionalElapsedMilliseconds: 0,
         provisionalNetMinutes: 0,
+        provisionalNetMilliseconds: 0,
         missingClockOutWarning: false,
       };
     }
@@ -65,7 +68,7 @@ export class AttendanceService {
     const openBreak = breaks.find((b) => b.end === null) ?? null;
     const state: AttendanceState = openBreak ? 'ON_BREAK' : 'WORKING';
     const provisional = calculateProvisionalElapsed(session.currentStart, asOf, breaks);
-    const elapsedMs = Math.max(0, asOf.getTime() - session.currentStart.getTime());
+    const elapsedMs = provisional.elapsedMilliseconds;
     const missingClockOutWarning = elapsedMs >= this.missingClockoutHours * 3_600_000;
 
     return {
@@ -75,9 +78,12 @@ export class AttendanceService {
       currentStart: session.currentStart.toISOString(),
       activeBreak: openBreak ? { id: openBreak.id, start: openBreak.start.toISOString() } : null,
       completedBreakMinutes: provisional.completedBreakMinutes,
+      completedBreakMilliseconds: provisional.completedBreakMilliseconds,
       asOf: asOf.toISOString(),
       provisionalElapsedMinutes: provisional.elapsedMinutes,
+      provisionalElapsedMilliseconds: provisional.elapsedMilliseconds,
       provisionalNetMinutes: provisional.netWorkingMinutes,
+      provisionalNetMilliseconds: provisional.netWorkingMilliseconds,
       missingClockOutWarning,
     };
   }

@@ -214,6 +214,10 @@ export function calculateProvisionalElapsed(
   netWorkingMinutes: number;
   completedBreakMinutes: number;
   activeBreakMinutes: number;
+  elapsedMilliseconds: number;
+  netWorkingMilliseconds: number;
+  completedBreakMilliseconds: number;
+  activeBreakMilliseconds: number;
 } {
   const grossMs = Math.max(0, asOf.getTime() - sessionStart.getTime());
   const { closedBreakMs, openBreakMs, totalBreakMs } = calculateBreakDurationMs(breaks, asOf);
@@ -224,5 +228,9 @@ export function calculateProvisionalElapsed(
     netWorkingMinutes: Math.floor(netMs / 60_000),
     completedBreakMinutes: Math.floor(closedBreakMs / 60_000),
     activeBreakMinutes: Math.floor(openBreakMs / 60_000),
+    elapsedMilliseconds: grossMs,
+    netWorkingMilliseconds: netMs,
+    completedBreakMilliseconds: closedBreakMs,
+    activeBreakMilliseconds: openBreakMs,
   };
 }
