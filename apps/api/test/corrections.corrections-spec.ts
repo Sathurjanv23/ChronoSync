@@ -593,6 +593,17 @@ describe('Auditable Corrections & Reconciliation (COR-01 .. COR-28)', () => {
     expect(app2.body.currentVersion).toBe(3);
     expect(app2.body.originalEnd).toBe(colomboUtc('2026-12-15T17:00:00').toISOString());
 
+    // Verify first correction (c1) historical snapshots remain unchanged (450 -> 480, +30)
+    const c1After = await request(app.getHttpServer())
+      .get(`/corrections/${c1.body.id}`)
+      .set('Cookie', emp1Cookie)
+      .expect(200);
+    expect(c1After.body.beforeMinutes).toBe(450);
+    expect(c1After.body.proposedMinutes).toBe(480);
+    expect(c1After.body.adjustmentMinutes).toBe(30);
+    expect(c1After.body.beforeEnd).toBe(colomboUtc('2026-12-15T17:00:00').toISOString());
+    expect(c1After.body.proposedEnd).toBe(colomboUtc('2026-12-15T17:30:00').toISOString());
+
     // COR-17 & COR-26: Stale version blocks approval, manager rejects stale, employee submits replacement
     const c3 = await request(app.getHttpServer())
       .post('/corrections')
@@ -655,6 +666,84 @@ describe('Auditable Corrections & Reconciliation (COR-01 .. COR-28)', () => {
       })
       .expect(409);
     expect(openBrkRes.body.code).toBe('CORRECTION_BREAK_CONFLICT');
+
+    // Active non-overdue live session (< 16h) cannot be completed via correction
+    const liveSession = await prisma.attendanceSession.create({
+      data: {
+        employeeId: emp1Id,
+        originalStart: colomboUtc('2026-12-20T14:00:00'),
+        originalEnd: null,
+        currentStart: colomboUtc('2026-12-20T14:00:00'),
+        currentEnd: null,
+        version: 1,
+      },
+    });
+    const liveRes = await request(app.getHttpServer())
+      .post('/corrections')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({
+        sessionId: liveSession.id,
+        proposedEnd: '2026-12-20T17:30:00+05:30',
+        reason: 'Attempt to complete active non-overdue shift',
+      })
+      .expect(409);
+    expect(liveRes.body.code).toBe('CORRECTION_ATTENDANCE_CONFLICT');
+  });
+
+  it('Stage 05 Review: Concurrent approve and reject on the same pending correction yields one terminal decision', async () => {
+    const c = await request(app.getHttpServer())
+      .post('/corrections')
+      .set('Cookie', emp1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .send({
+        sessionId: session450Id,
+        proposedEnd: '2026-12-15T17:30:00+05:30',
+        reason: 'Concurrent approve vs reject test',
+      })
+      .expect(201);
+
+    const [appRes, rejRes] = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/corrections/${c.body.id}/approve`)
+        .set('Cookie', mgrEngCookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({ reviewNote: 'Approve wins' }),
+      request(app.getHttpServer())
+        .post(`/corrections/${c.body.id}/reject`)
+        .set('Cookie', mgrEngCookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({ reviewNote: 'Reject wins' }),
+    ]);
+
+    expect([appRes.status, rejRes.status].sort()).toEqual([200, 409]);
+
+    const dbCorr = await prisma.correctionRequest.findUniqueOrThrow({ where: { id: c.body.id } });
+    const dbSess = await prisma.attendanceSession.findUniqueOrThrow({
+      where: { id: session450Id },
+    });
+    const decisionAudits = await prisma.auditEvent.findMany({
+      where: {
+        correctionId: c.body.id,
+        action: { in: ['CORRECTION_APPROVED', 'CORRECTION_REJECTED'] },
+      },
+    });
+    expect(decisionAudits).toHaveLength(1);
+
+    if (dbCorr.status === 'APPROVED') {
+      expect(dbSess.version).toBe(2);
+      expect(dbSess.currentEnd?.toISOString()).toBe(
+        colomboUtc('2026-12-15T17:30:00').toISOString(),
+      );
+      expect(decisionAudits[0].action).toBe('CORRECTION_APPROVED');
+    } else {
+      expect(dbCorr.status).toBe('REJECTED');
+      expect(dbSess.version).toBe(1);
+      expect(dbSess.currentEnd?.toISOString()).toBe(
+        colomboUtc('2026-12-15T17:00:00').toISOString(),
+      );
+      expect(decisionAudits[0].action).toBe('CORRECTION_REJECTED');
+    }
   });
 
   it('COR-19: Forced audit-write failure inside approval transaction rolls back all changes', async () => {
