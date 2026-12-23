@@ -46,6 +46,7 @@ npm run dev
 - `npm run test` — Run unit tests across workspaces (`apps/api` unit + auth policy tests)
 - `npm run test:db` — Run PostgreSQL constraint integration tests against `TEST_DATABASE_URL` (`chronosync_test`)
 - `npm run test:auth` — Run authentication & request-security Supertest integration tests (`AUTH-01`..`AUTH-19`) against `chronosync_test`
+- `npm run test:attendance` — Run transactional attendance Supertest integration tests (`ATT-01`..`ATT-24`) against `chronosync_test`
 - `npm run db:migrate` — Deploy Prisma migrations (`prisma migrate deploy`)
 - `npm run db:seed` — Seed deterministic demo fixtures (skips if teams already exist)
 - `npm run db:reset` — Truncate and re-seed local demo/test database (blocked when `NODE_ENV=production` or on non-local/non-demo DBs)

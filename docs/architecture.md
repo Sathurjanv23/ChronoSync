@@ -141,6 +141,13 @@ The following rules cannot be enforced solely by single-table PostgreSQL constra
 | --- | --- | --- | --- | --- |
 | `GET /health`, `POST /auth/login`, `POST /auth/logout` | Yes | Yes | Yes | `@Public()` (+ `LoginRateLimitGuard` on login) |
 | `GET /auth/me` | No (401) | Own profile | Own profile | Global `AuthGuard` + PostgreSQL lookup |
-| Own attendance & clock/break mutations *(Stage 04)* | No (401) | Own records | Own records | `AuthGuard` + `assertSelfAccess` *(prepared)* |
+| `/attendance/*` (`clock-in`, `clock-out`, `break-start`, `break-end`, `active`, `history`) *(Stage 04)* | No (401) | Own records | No (403) | `AuthGuard` + `@Roles(Role.EMPLOYEE)` + `user.id` scoping |
 | Submit correction request *(Stage 05)* | No (401) | Own sessions | Own sessions | `AuthGuard` + `assertSelfAccess` *(prepared)* |
 | Team attendance, CSV export, approve/reject *(Stage 05–06)* | No (401) | No (403) | Assigned team only; cannot self-approve | `RolesGuard` + `assertManagerTeamScope` / `assertCanReviewCorrection` *(prepared)* |
+
+## Attendance State Machine & Rounding Policy (Stage 04)
+
+- **State Machine:** `IDLE` → (`clock-in`) → `WORKING` → (`break-start`) → `ON_BREAK` → (`break-end`) → `WORKING` → (`clock-out`) → `IDLE` (session closed).
+- **Minute-Rounding Policy:** Sum exact closed break milliseconds first, subtract from `(currentEnd - currentStart)` milliseconds, and apply `Math.floor(netMs / 60000)`. Individual breaks are never rounded before subtraction.
+- **Active vs. Overdue Incomplete Sessions:** Open sessions younger than `MISSING_CLOCKOUT_HOURS` (`16`h) report `status: 'ACTIVE'`; open sessions at or beyond `16`h report `status: 'OVERDUE'` and `missingClockOutWarning: true` on `/attendance/active`. Neither is auto-closed, and both return `workedMinutes: null`.
+- **Requirement-to-Test Mapping (`ATT-01` .. `ATT-24`):** Covered by [time-calculations.spec.ts](../apps/api/src/common/time/time-calculations.spec.ts) (pure unit tests) and [attendance.attendance-spec.ts](../apps/api/test/attendance.attendance-spec.ts) (Supertest + PostgreSQL integration tests).

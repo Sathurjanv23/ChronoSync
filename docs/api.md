@@ -69,3 +69,48 @@ The following routes are not yet implemented; their authorization policies are p
 - **Stage 04 (Attendance):** `GET /attendance/active`, `POST /attendance/clock-in`, `POST /attendance/break-start`, `POST /attendance/break-end`, `POST /attendance/clock-out`, `GET /attendance/history`
 - **Stage 05 (Corrections):** `POST /corrections`, `GET /corrections`, `POST /corrections/:id/approve`, `POST /corrections/:id/reject`, `GET /attendance/:id/audit`
 - **Stage 06 (Reporting):** `GET /attendance/team`, `GET /attendance/export`
+
+## Attendance Endpoints (Implemented in Stage 04)
+
+All `/attendance/*` routes require authentication (`chronosync_token` HttpOnly cookie) and `EMPLOYEE` role (`@Roles(Role.EMPLOYEE)`). Mutations accept only an empty body (`{}`) and reject injected `employeeId`, `role`, `teamId`, or `timestamp` fields (`400 Bad Request`).
+
+### Domain Error Codes
+- `ACTIVE_SESSION_EXISTS` (`409`) — Employee already has an open attendance session
+- `NO_ACTIVE_SESSION` (`409`) — Operation requires an open attendance session
+- `ACTIVE_BREAK_EXISTS` (`409`) — Session already has an open break
+- `NO_ACTIVE_BREAK` (`409`) — `break-end` called with no open break
+- `BREAK_MUST_END_BEFORE_CLOCK_OUT` (`409`) — `clock-out` attempted while a break is open
+- `INVALID_TIME_INTERVAL` (`400`) — Invalid timezone, date range, or non-positive break duration
+- `ATTENDANCE_CONFLICT` (`409`) — Concurrent constraint or interval overlap conflict
+
+### `POST /attendance/clock-in` (`201 Created`)
+Starts an open session with server UTC timestamp (`originalStart = currentStart`, `originalEnd = null`, `currentEnd = null`, `version = 1`) and writes `CLOCK_IN` audit event.
+
+### `POST /attendance/break-start` (`200 OK`)
+Starts an open break on the active session (`state: "ON_BREAK"`) and writes `BREAK_START` audit event.
+
+### `POST /attendance/break-end` (`200 OK`)
+Closes the active break (requiring `end > start`), transitions back to `state: "WORKING"`, and writes `BREAK_END` audit event.
+
+### `POST /attendance/clock-out` (`200 OK`)
+Finalizes the active session (requiring all breaks closed), initializes `originalEnd` if `NULL`, updates `currentEnd`, increments `version`, calculates `workedMinutes = floor((end - start - sum(break_ms)) / 60000)`, and writes `CLOCK_OUT` audit event.
+- **Response `200`:**
+```json
+{
+  "sessionId": "12345678-1234-4a5b-9c0d-111122223333",
+  "originalStart": "2026-12-20T03:30:00.000Z",
+  "originalEnd": "2026-12-20T11:30:00.000Z",
+  "currentStart": "2026-12-20T03:30:00.000Z",
+  "currentEnd": "2026-12-20T11:30:00.000Z",
+  "version": 2,
+  "breakMinutes": 30,
+  "workedMinutes": 450,
+  "state": "IDLE"
+}
+```
+
+### `GET /attendance/active` (`200 OK`)
+Returns current `state` (`IDLE | WORKING | ON_BREAK`), `sessionId`, `activeBreak`, `completedBreakMinutes`, `asOf`, provisional live `provisionalElapsedMinutes` / `provisionalNetMinutes`, and `missingClockOutWarning` (`elapsed >= MISSING_CLOCKOUT_HOURS`).
+
+### `GET /attendance/history` (`200 OK`)
+Query params: `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`), `timezone` (IANA, default `Asia/Colombo`), `status` (`ALL | ACTIVE | OVERDUE | COMPLETED`), `page` (`>=1`), `pageSize` (`1..100`). Returns employee-scoped sessions with `localDate` (assigned to local `currentStart` date), `breakMinutes`, `workedMinutes` (`null` if open), and latest `correctionStatus`.
