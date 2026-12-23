@@ -148,3 +148,15 @@ Requires `reviewNote` (3–500 chars). Marks `PENDING` (including stale) request
 
 ### `GET /attendance/:id/audit` (`200 OK`)
 Returns chronological `AuditEvent` records (`CLOCK_IN`, `BREAK_START`, `BREAK_END`, `CLOCK_OUT`, `CORRECTION_REQUESTED`, `CORRECTION_APPROVED`, `CORRECTION_REJECTED`) for the session owner or their team's manager.
+
+## Team Reporting & CSV Export Endpoints (Implemented in Stage 06)
+
+### `GET /attendance/team` (`200 OK`, Manager Only)
+Returns team-scoped attendance rows, full-dataset `summary` totals (`totalRecords`, `completedCount`, `activeCount`, `overdueCount`, `incompleteCount`, `totalWorkedMinutes` or `null`, `totalBreakMinutes`, `pendingCorrectionCount`, `approvedCorrectedSessionCount`), `dailyTotals`, `timezone`, `asOf`, and pagination metadata.
+- **Query Params:** `from`, `to` (`YYYY-MM-DD`, max `93`-day span), `timezone` (IANA, default `Asia/Colombo`), `status` (`ALL | ACTIVE | OVERDUE | COMPLETED`), `correctionStatus` (`ALL | NONE | PENDING | APPROVED | REJECTED`), `employeeId` (must belong to manager's team), `page`, `pageSize` (`1..100`).
+
+### `GET /attendance/export` (`200 OK`, Employee & Manager)
+Uses the exact same `AttendanceReportingService` query, authorization scope, filters, rounding, and ordering as `GET /attendance/team` (or employee self-scope).
+- **Headers:** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="chronosync-attendance-<scope>-<date>.csv"`, `Cache-Control: no-store`.
+- **Limits:** Fails with `400 REPORT_EXPORT_LIMIT_EXCEEDED` if matching rows exceed `EXPORT_MAX_ROWS` (default `5000`); never silently truncates.
+- **CSV Formula Injection & Nulls:** Text fields (`Employee Name`, `Team`) beginning with `=`, `+`, `-`, `@`, `\t`, or `\r` are prefixed with `'`. Numeric columns are never altered. Missing `workedMinutes` (`null`) is exported as an empty cell; completed `0`-minute sessions are exported as `0`.

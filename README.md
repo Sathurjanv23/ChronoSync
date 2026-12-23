@@ -48,6 +48,7 @@ npm run dev
 - `npm run test:auth` — Run authentication & request-security Supertest integration tests (`AUTH-01`..`AUTH-19`) against `chronosync_test`
 - `npm run test:attendance` — Run transactional attendance Supertest integration tests (`ATT-01`..`ATT-24`) against `chronosync_test`
 - `npm run test:corrections` — Run auditable correction & reconciliation Supertest integration tests (`COR-01`..`COR-28`) against `chronosync_test`
+- `npm run test:reports` — Run timezone-aware reporting & CSV export Supertest integration tests (`REP-01`..`REP-30`) against `chronosync_test`
 - `npm run db:migrate` — Deploy Prisma migrations (`prisma migrate deploy`)
 - `npm run db:seed` — Seed deterministic demo fixtures (skips if teams already exist)
 - `npm run db:reset` — Truncate and re-seed local demo/test database (blocked when `NODE_ENV=production` or on non-local/non-demo DBs)
