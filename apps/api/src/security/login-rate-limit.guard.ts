@@ -13,6 +13,12 @@ interface RateLimitBucket {
   resetAt: number;
 }
 
+const MAX_TRACKED_BUCKETS = 10_000;
+
+/**
+ * Single-instance in-memory login rate limiter keyed by Express `req.ip`
+ * (ignores spoofed X-Forwarded-For unless Express trust proxy is explicitly enabled).
+ */
 @Injectable()
 export class LoginRateLimitGuard implements CanActivate {
   private readonly buckets = new Map<string, RateLimitBucket>();
@@ -24,16 +30,37 @@ export class LoginRateLimitGuard implements CanActivate {
     this.maxAttempts = Number(this.configService.get('LOGIN_RATE_LIMIT_MAX', 10));
   }
 
+  private pruneExpired(now: number): void {
+    for (const [k, bucket] of this.buckets.entries()) {
+      if (now >= bucket.resetAt) {
+        this.buckets.delete(k);
+      }
+    }
+    while (this.buckets.size >= MAX_TRACKED_BUCKETS) {
+      const oldestKey = this.buckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.buckets.delete(oldestKey);
+    }
+  }
+
   canActivate(context: ExecutionContext): boolean {
     const http = context.switchToHttp();
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
 
+    // Use socket-derived req.ip; never trust raw X-Forwarded-For without trusted proxy config
     const key = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
-    const existing = this.buckets.get(key);
 
+    if (this.buckets.size > 1000) {
+      this.pruneExpired(now);
+    }
+
+    const existing = this.buckets.get(key);
     if (!existing || now >= existing.resetAt) {
+      if (this.buckets.size >= MAX_TRACKED_BUCKETS) {
+        this.pruneExpired(now);
+      }
       this.buckets.set(key, { count: 1, resetAt: now + this.ttlMs });
       return true;
     }
