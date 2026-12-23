@@ -104,6 +104,35 @@ async function main(): Promise<void> {
         },
       });
     }
+
+    // Add a deterministic 450-minute completed session for amaya.emp (2026-12-11)
+    // for the end-to-end employee-to-manager 450 -> 480 reconciliation test.
+    const amaya = await prisma.employee.findUniqueOrThrow({
+      where: { email: 'amaya.emp@chronosync.demo' },
+    });
+    const amayaStart = DateTime.fromISO('2026-12-11T09:00:00', { zone: DEMO_TIMEZONE })
+      .toUTC()
+      .toJSDate();
+    const amayaEnd = DateTime.fromISO('2026-12-11T17:00:00', { zone: DEMO_TIMEZONE })
+      .toUTC()
+      .toJSDate();
+    const amayaSession = await prisma.attendanceSession.create({
+      data: {
+        employeeId: amaya.id,
+        originalStart: amayaStart,
+        originalEnd: amayaEnd,
+        currentStart: amayaStart,
+        currentEnd: amayaEnd,
+        version: 1,
+      },
+    });
+    await prisma.break.create({
+      data: {
+        sessionId: amayaSession.id,
+        start: DateTime.fromISO('2026-12-11T12:00:00', { zone: DEMO_TIMEZONE }).toUTC().toJSDate(),
+        end: DateTime.fromISO('2026-12-11T12:30:00', { zone: DEMO_TIMEZONE }).toUTC().toJSDate(),
+      },
+    });
   } finally {
     await prisma.$disconnect();
   }
