@@ -14,6 +14,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceHistoryStatus } from './attendance.types';
 import { buildAttendanceCsv } from './csv-export.util';
+import { AttendanceHistoryQueryDto } from './dto/attendance-history-query.dto';
 import { AttendanceReportQueryDto } from './dto/attendance-report-query.dto';
 import {
   CanonicalReportRowDto,
@@ -21,6 +22,7 @@ import {
   ReportSummaryTotalsDto,
   TeamAttendanceReportResponseDto,
 } from './dto/attendance-report-response.dto';
+import { AttendanceHistoryResponseDto } from './dto/attendance-response.dto';
 
 export const MAX_REPORT_RANGE_DAYS = 93;
 
@@ -63,7 +65,8 @@ export class AttendanceReportingService {
   private async loadCanonicalReport(
     actor: AuthenticatedUser,
     query: AttendanceReportQueryDto,
-    scope: 'TEAM' | 'EXPORT',
+    scope: 'TEAM' | 'EXPORT' | 'SELF_HISTORY',
+    maxRows?: number,
   ): Promise<{
     teamId: string;
     teamName: string;
@@ -230,6 +233,15 @@ export class AttendanceReportingService {
             correctionStatus: latestCorrectionStatus,
             hasApprovedCorrection,
           });
+
+          if (maxRows !== undefined && projected.length > maxRows) {
+            throw new BadRequestException({
+              statusCode: 400,
+              error: 'Bad Request',
+              code: 'REPORT_EXPORT_LIMIT_EXCEEDED',
+              message: `Export exceeds the maximum allowed limit of ${maxRows} rows. Narrow the date range or filters.`,
+            });
+          }
         }
 
         // Compute full-dataset summary totals and daily employee aggregates
@@ -334,6 +346,52 @@ export class AttendanceReportingService {
     );
   }
 
+  async getEmployeeHistory(
+    actor: AuthenticatedUser,
+    query: AttendanceHistoryQueryDto,
+  ): Promise<AttendanceHistoryResponseDto> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+
+    const report = await this.loadCanonicalReport(
+      actor,
+      {
+        from: query.from,
+        to: query.to,
+        timezone: query.timezone,
+        status: query.status,
+        correctionStatus: query.correctionStatus,
+        employeeId: actor.id,
+        page,
+        pageSize,
+      },
+      'SELF_HISTORY',
+    );
+
+    const offset = (page - 1) * pageSize;
+    const paged = report.rows.slice(offset, offset + pageSize);
+
+    return {
+      timezone: report.timezone,
+      page,
+      pageSize,
+      total: report.rows.length,
+      items: paged.map((row) => ({
+        id: row.id,
+        localDate: row.localDate,
+        status: row.status,
+        originalStart: row.originalStart,
+        originalEnd: row.originalEnd,
+        currentStart: row.currentStart,
+        currentEnd: row.currentEnd,
+        version: row.version,
+        breakMinutes: row.breakMinutes,
+        workedMinutes: row.workedMinutes,
+        correctionStatus: row.correctionStatus,
+      })),
+    };
+  }
+
   async getTeamReport(
     actor: AuthenticatedUser,
     query: AttendanceReportQueryDto,
@@ -362,16 +420,7 @@ export class AttendanceReportingService {
     actor: AuthenticatedUser,
     query: AttendanceReportQueryDto,
   ): Promise<{ filename: string; csv: string }> {
-    const report = await this.loadCanonicalReport(actor, query, 'EXPORT');
-
-    if (report.rows.length > this.maxExportRows) {
-      throw new BadRequestException({
-        statusCode: 400,
-        error: 'Bad Request',
-        code: 'REPORT_EXPORT_LIMIT_EXCEEDED',
-        message: `Export matched ${report.rows.length} rows, exceeding the maximum allowed limit of ${this.maxExportRows}. Narrow the date range or filters.`,
-      });
-    }
+    const report = await this.loadCanonicalReport(actor, query, 'EXPORT', this.maxExportRows);
 
     const csv = buildAttendanceCsv(report.rows);
     const scopeLabel = actor.role === Role.MANAGER ? 'team' : 'self';

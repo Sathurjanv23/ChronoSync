@@ -106,7 +106,7 @@ export class AttendanceController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: AttendanceHistoryQueryDto,
   ): Promise<AttendanceHistoryResponseDto> {
-    return this.attendanceService.getHistory(user.id, query);
+    return this.reportingService.getEmployeeHistory(user, query);
   }
 
   @Roles(Role.MANAGER)
