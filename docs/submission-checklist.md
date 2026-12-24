@@ -12,5 +12,5 @@
 - **Security Controls & Known Advisories:** [docs/security.md](security.md)
 - **Demo Script & Preparation Checklist:** [docs/demo-script.md](demo-script.md)
 - **AI Assistance Disclosure:** Included in [README.md](../README.md)
-- **3–5 Minute Screen Recording:** *Pending (to be recorded by candidate)*
-- **Final Release Tag (`dev` -> `main`):** *Pending (Stage 11)*
+- **3–5 Minute Screen Recording:** [Demo Video (Google Drive)](https://drive.google.com/file/d/1rp9eR7kSimL5iT1kpasyqFjLtX70hU2m/view?usp=sharing)
+- **Published Release (`dev` -> `main`):** [`v1.0.2`](https://github.com/Sathurjanv23/ChronoSync/releases/tag/v1.0.2) (includes `v1.0.0` and `v1.0.1`)
