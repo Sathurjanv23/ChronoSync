@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { isDateRangeValid } from '@/lib/date-range';
 import type { AttendanceHistoryQuery, TeamAttendanceQuery } from '@/types/api';
 
 export const attendanceKeys = {
@@ -27,6 +28,7 @@ export function useAttendanceHistory(query: AttendanceHistoryQuery) {
   return useQuery({
     queryKey: attendanceKeys.history(query),
     queryFn: ({ signal }) => apiClient.attendance.getHistory(query, signal),
+    enabled: isDateRangeValid(query.from, query.to),
   });
 }
 
@@ -35,7 +37,7 @@ export function useTeamReport(query: TeamAttendanceQuery) {
   return useQuery({
     queryKey: attendanceKeys.team(user?.id, query),
     queryFn: ({ signal }) => apiClient.attendance.getTeamReport(query, signal),
-    enabled: user?.role === 'MANAGER',
+    enabled: user?.role === 'MANAGER' && isDateRangeValid(query.from, query.to),
   });
 }
 

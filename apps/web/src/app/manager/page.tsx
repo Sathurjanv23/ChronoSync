@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { useTeamReport } from '@/hooks/use-attendance';
 import { useCorrectionsList } from '@/hooks/use-corrections';
+import { useDateRangeFilter } from '@/hooks/use-date-range-filter';
 import { ApiError } from '@/lib/api-client';
 import {
   DEFAULT_TIMEZONE,
@@ -28,9 +29,9 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DateRangeFilterInputs } from '@/components/attendance/date-range-filter-inputs';
 import {
   AttendanceStatusBadge,
   CorrectionStatusBadge,
@@ -38,8 +39,8 @@ import {
 
 export default function ManagerOverviewPage() {
   const { user } = useAuth();
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
+  const { from, to, dateRangeError, handleFromChange, handleToChange, resetDateRange } =
+    useDateRangeFilter();
   const [timezone, setTimezone] = React.useState(DEFAULT_TIMEZONE);
 
   const timezoneOptions = React.useMemo(() => getTimezoneOptions(), []);
@@ -65,8 +66,7 @@ export default function ManagerOverviewPage() {
   const summary = report?.summary;
 
   const handleResetFilters = () => {
-    setFrom('');
-    setTo('');
+    resetDateRange();
     setTimezone(DEFAULT_TIMEZONE);
   };
 
@@ -96,29 +96,15 @@ export default function ManagerOverviewPage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1">
-              <label htmlFor="mgr-ov-from" className="text-xs font-medium text-slate-600">
-                From date
-              </label>
-              <Input
-                id="mgr-ov-from"
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="mgr-ov-to" className="text-xs font-medium text-slate-600">
-                To date
-              </label>
-              <Input
-                id="mgr-ov-to"
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </div>
+            <DateRangeFilterInputs
+              fromId="mgr-ov-from"
+              toId="mgr-ov-to"
+              from={from}
+              to={to}
+              error={dateRangeError}
+              onFromChange={handleFromChange}
+              onToChange={handleToChange}
+            />
 
             <div className="space-y-1">
               <label htmlFor="mgr-ov-tz" className="text-xs font-medium text-slate-600">

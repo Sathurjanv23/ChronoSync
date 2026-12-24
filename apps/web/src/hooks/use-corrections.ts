@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { isDateRangeValid } from '@/lib/date-range';
 import type {
   ApproveCorrectionRequest,
   CreateCorrectionRequest,
@@ -23,6 +24,7 @@ export function useCorrectionsList(query: ListCorrectionsQuery) {
   return useQuery({
     queryKey: correctionKeys.list(user?.id, query),
     queryFn: ({ signal }) => apiClient.corrections.list(query, signal),
+    enabled: isDateRangeValid(query.from, query.to),
   });
 }
 

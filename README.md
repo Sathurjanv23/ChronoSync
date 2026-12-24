@@ -27,7 +27,7 @@ apps/
     test/               # Jest + Supertest PostgreSQL integration suites
   web/                  # Next.js App Router frontend
     src/                # Pages (/, /login, /employee/*, /manager/*), hooks, UI primitives, API client
-    e2e/                # Playwright real-browser acceptance tests (LAND-01..03, AUTH-UI-01, WEB-01..20, MGR-01..24)
+    e2e/                # Playwright real-browser acceptance tests (DATE-01..02, LAND-01..03, AUTH-UI-01, WEB-01..20, MGR-01..24)
 docker/postgres/        # Local PostgreSQL database initialization script
 docs/                   # Technical architecture, ERD, API, security, traceability, test evidence, demo script
 ```
@@ -101,16 +101,16 @@ npm run format:check       # Prettier formatting check
 npm run lint               # ESLint across apps/api and apps/web
 npm run typecheck          # TypeScript tsc --noEmit across workspaces
 npm run build              # NestJS + Next.js production build
-npm run test               # Unit tests (apps/api: 15/15, apps/web: 4/4)
+npm run test               # Unit tests (apps/api: 15/15, apps/web: 7/7)
 npm run test:db            # PostgreSQL constraints & triggers (10/10)
 npm run test:auth          # Auth, JWT, cookies, CSRF, rate limiting (11/11)
 npm run test:attendance    # Transactional attendance & concurrency (11/11)
 npm run test:corrections   # Corrections, locking, stale & rollback (7/7)
 npm run test:reports       # Reporting, daily totals, CSV & teamMembers (6/6)
-npm run test:e2e           # Playwright real-browser suite (12/12 tests; run after npm run build)
+npm run test:e2e           # Playwright real-browser suite (14/14 tests; run after npm run build)
 ```
 
-- **Latest Verified Baseline:** `76` automated tests/test groups passing (`15 + 4 + 10 + 11 + 11 + 7 + 6 + 12`). See [docs/test-evidence.md](docs/test-evidence.md).
+- **Latest Verified Baseline:** `81` automated tests/test groups passing (`15 + 7 + 10 + 11 + 11 + 7 + 6 + 14`). See [docs/test-evidence.md](docs/test-evidence.md).
 
 ## Technical Documentation
 

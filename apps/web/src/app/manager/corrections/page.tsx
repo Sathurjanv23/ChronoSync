@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, ClipboardCheck, History, RotateCcw } from 'lucide-react';
 import { useCorrectionsList } from '@/hooks/use-corrections';
+import { useDateRangeFilter } from '@/hooks/use-date-range-filter';
 import { ApiError } from '@/lib/api-client';
 import {
   DEFAULT_TIMEZONE,
@@ -16,20 +17,21 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DateRangeFilterInputs } from '@/components/attendance/date-range-filter-inputs';
 import { CorrectionStatusBadge } from '@/components/attendance/status-badges';
 import { ManagerCorrectionReviewDialog } from '@/components/attendance/manager-correction-review-dialog';
 import { SessionAuditDialog } from '@/components/attendance/session-audit-dialog';
 
 export default function ManagerCorrectionsPage() {
   const [status, setStatus] = React.useState<'ALL' | CorrectionStatus>('PENDING');
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
-  const [timezone, setTimezone] = React.useState(DEFAULT_TIMEZONE);
   const [page, setPage] = React.useState(1);
   const pageSize = 10;
+  const resetPage = React.useCallback(() => setPage(1), []);
+  const { from, to, dateRangeError, handleFromChange, handleToChange, resetDateRange } =
+    useDateRangeFilter(resetPage);
+  const [timezone, setTimezone] = React.useState(DEFAULT_TIMEZONE);
 
   const [reviewId, setReviewId] = React.useState<string | null>(null);
   const [auditSessionId, setAuditSessionId] = React.useState<string | null>(null);
@@ -48,8 +50,7 @@ export default function ManagerCorrectionsPage() {
 
   const handleClearFilters = () => {
     setStatus('PENDING');
-    setFrom('');
-    setTo('');
+    resetDateRange();
     setTimezone(DEFAULT_TIMEZONE);
     setPage(1);
   };
@@ -90,35 +91,15 @@ export default function ManagerCorrectionsPage() {
               </Select>
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="mgr-corr-from" className="text-xs font-medium text-slate-600">
-                From date
-              </label>
-              <Input
-                id="mgr-corr-from"
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="mgr-corr-to" className="text-xs font-medium text-slate-600">
-                To date
-              </label>
-              <Input
-                id="mgr-corr-to"
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
+            <DateRangeFilterInputs
+              fromId="mgr-corr-from"
+              toId="mgr-corr-to"
+              from={from}
+              to={to}
+              error={dateRangeError}
+              onFromChange={handleFromChange}
+              onToChange={handleToChange}
+            />
 
             <div className="space-y-1">
               <label htmlFor="mgr-corr-tz" className="text-xs font-medium text-slate-600">
