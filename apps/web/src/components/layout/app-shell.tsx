@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-[#F4F7F6] text-slate-900">
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
+      <aside className="hidden w-64 shrink-0 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:overflow-y-auto">
         {sidebarContent}
       </aside>
 
@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#DCE4E1] bg-white px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
