@@ -83,8 +83,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#112D29] text-[#F4F7F6]">
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+    <div className="flex h-full min-h-0 flex-col bg-[#112D29] text-[#F4F7F6]">
+      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-5">
         <Link
           href={user?.role === 'MANAGER' ? '/manager' : '/employee'}
           className="flex items-center gap-2.5"
@@ -107,7 +107,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </div>
 
-      <nav aria-label="Primary navigation" className="flex-1 space-y-1 px-3 py-4">
+      <nav
+        aria-label="Primary navigation"
+        className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4"
+      >
         {navItems.map((item) => {
           const isActive =
             item.href === '/employee' || item.href === '/manager'
@@ -134,7 +137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      <div className="border-t border-white/10 p-4">
+      <div className="shrink-0 border-t border-white/10 p-4">
         {user ? (
           <div className="mb-3 flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#14795C]/80 text-xs font-semibold text-white">
@@ -162,7 +165,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-[#F4F7F6] text-slate-900">
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:block">{sidebarContent}</aside>
+      <aside className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
+        {sidebarContent}
+      </aside>
 
       {/* Mobile navigation drawer */}
       {mobileOpen ? (
@@ -177,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-64 max-w-[85vw]">{sidebarContent}</div>
+          <div className="relative z-10 h-full w-64 max-w-[85vw]">{sidebarContent}</div>
         </div>
       ) : null}
 
