@@ -126,7 +126,7 @@ npm run test:e2e           # Playwright real-browser suite (15/15 tests; run aft
 
 ## Security & Known Limitations
 
-- **Dependency Advisories:** `npm audit` and `npm audit --omit=dev` currently exit `1` due to 4 high-severity advisories in `prisma@6.19.3` CLI (`@prisma/config` -> `deepmerge-ts`, `effect`), documented in [docs/security.md](docs/security.md) and scheduled for Stage 11 reassessment. ChronoSync is **not** claimed to be vulnerability-free.
+- **Dependency Advisories:** `npm audit` and `npm audit --omit=dev` currently exit `1` due to 4 high-severity advisories in `prisma@6.19.3` CLI (`@prisma/config` -> `deepmerge-ts`, `effect`), reassessed in Stage 11 with no non-breaking patch available and documented in [docs/security.md](docs/security.md). ChronoSync is **not** claimed to be vulnerability-free.
 - **Session & Rate-Limit Scope:** Logout clears the browser `HttpOnly` cookie without a server-side token revocation list; `LoginRateLimitGuard` uses per-process in-memory buckets (suitable for single-instance deployment).
 - **Reporting Scope:** `/employee/reports` shows page-scoped summary cards (full filtered records are exported via CSV); separate `/attendance/team` and `/attendance/export` calls reflect any intervening mutations.
 - **16-Hour Threshold:** `MISSING_CLOCKOUT_HOURS=16` is an application design assumption to flag overdue open sessions and allow missing-clock-out correction recovery without fabricating clock-outs.
