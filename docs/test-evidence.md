@@ -48,7 +48,9 @@
 **Baseline Automated Test Total:** `15 + 4 + 10 + 11 + 11 + 7 + 6 + 8 = 72` automated tests/test groups (`100%` passing).
 
 > [!NOTE]
-> **Post-Release `v1.0.1` Date-Range Validation Addendum (`fix/date-range-validation`):** Added `3` web unit tests (`apps/web/src/lib/date-range.test.ts`, `7/7` web unit tests total) and `2` Playwright tests (`DATE-01..02`, `14/14` Playwright tests total) verifying `min={from}` calendar constraints, automatic invalid `To` clearing, blocked frontend requests/CSV exports, and `Clear filters` across all 6 filter views. Current repository total: `81` automated tests/test groups (`15 + 7 + 10 + 11 + 11 + 7 + 6 + 14 = 81`). Historical `v1.0.0` (`76`) and Stage 09 (`72`) baselines remain preserved above.
+> **Post-Release `v1.0.1` Date-Range Validation Addendum (`fix/date-range-validation`):** Added `3` web unit tests (`apps/web/src/lib/date-range.test.ts`, `7/7` web unit tests total) and `2` Playwright tests (`DATE-01..02`, `14/14` Playwright tests total) verifying `min={from}` calendar constraints, automatic invalid `To` clearing, blocked frontend requests/CSV exports, and `Clear filters` across all 6 filter views (`81` total).
+>
+> **Post-Release `v1.0.2` Fixed Desktop Sidebar Addendum (`fix/dashboard-sidebar-scroll`):** Fixed `AppShell` desktop `<aside>` positioning (`lg:fixed lg:inset-y-0 lg:left-0 lg:z-30` with `lg:pl-64` on the main column) so `overflow-x: hidden` on `html, body` no longer breaks sidebar pinning during vertical scroll, and added `SIDEBAR-01` (`apps/web/e2e/sidebar-scroll.spec.ts`, `15/15` Playwright tests total). Verified via GitHub Actions CI (`82/82`: `15 + 7 + 10 + 11 + 11 + 7 + 6 + 15 = 82`). Historical `v1.0.0` (`76`) and Stage 09 (`72`) baselines remain preserved above.
 
 ## 3. Mandatory Failure & Concurrency Scenarios
 

@@ -52,6 +52,7 @@
 | WEB-01..20, MGR-01..24 | Employee & manager UI flows, CSV downloads, responsive `320px..1440px` without overflow, 0 `pageerror` | `apps/web/src/app/*` | `/login`, `/employee/*`, `/manager/*` | 8 Playwright test groups (run twice) | `apps/web/e2e/employee-workspace.spec.ts`, `manager-workspace.spec.ts` | `PASS` | — |
 | AUTH-UI-01, LAND-01..03 | Public landing page at `/`, shared `ProductShowcaseCarousel`, `/login` redesign, role redirects, `320px..1920px` responsive checks | `apps/web/src/app/page.tsx`, `login/page.tsx`, `product-showcase-carousel.tsx` | `/`, `/login` | 4 Playwright tests (`AUTH-UI-01`, `LAND-01..03`) | `apps/web/e2e/auth-redesign.spec.ts`, `landing-page.spec.ts` | `PASS` | — |
 | DATE-01..02 | Date-range `min` constraint, auto-clearing invalid `To`, blocked invalid queries/CSV, `Clear filters`, backend `400` rejection | `date-range.ts`, `use-date-range-filter.ts`, `date-range-filter-inputs.tsx`, all 6 filter pages | `/employee/attendance`, `/employee/reports`, `/manager/*` | 3 Web unit tests + 2 Playwright tests (`DATE-01..02`) | `apps/web/src/lib/date-range.test.ts`, `apps/web/e2e/date-range-validation.spec.ts` | `PASS` | — |
+| SIDEBAR-01 | Fixed desktop sidebar during scroll, non-overlap, short-viewport nav scroll, mobile drawer & logout | `apps/web/src/components/layout/app-shell.tsx` | `/employee/*`, `/manager/*` | 1 Playwright test (`SIDEBAR-01`) | `apps/web/e2e/sidebar-scroll.spec.ts` | `PASS` | Verified in GitHub Actions CI (`local Docker Engine unavailable`). |
 
 ## 6. Deliverables & Submission Checklist
 
