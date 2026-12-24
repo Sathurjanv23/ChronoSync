@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, FileEdit, History, RotateCcw } from 'lucide-react';
 import { useAttendanceHistory } from '@/hooks/use-attendance';
+import { useDateRangeFilter } from '@/hooks/use-date-range-filter';
 import { ApiError } from '@/lib/api-client';
 import {
   DEFAULT_TIMEZONE,
@@ -19,9 +20,9 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DateRangeFilterInputs } from '@/components/attendance/date-range-filter-inputs';
 import {
   AttendanceStatusBadge,
   CorrectionStatusBadge,
@@ -30,13 +31,14 @@ import { SessionAuditDialog } from '@/components/attendance/session-audit-dialog
 import { CorrectionFormDialog } from '@/components/attendance/correction-form-dialog';
 
 export default function EmployeeAttendancePage() {
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const pageSize = 10;
+  const resetPage = React.useCallback(() => setPage(1), []);
+  const { from, to, dateRangeError, handleFromChange, handleToChange, resetDateRange } =
+    useDateRangeFilter(resetPage);
   const [timezone, setTimezone] = React.useState(DEFAULT_TIMEZONE);
   const [status, setStatus] = React.useState<AttendanceStatusFilter>('ALL');
   const [correctionStatus, setCorrectionStatus] = React.useState<CorrectionStatusFilter>('ALL');
-  const [page, setPage] = React.useState(1);
-  const pageSize = 10;
 
   const [auditSessionId, setAuditSessionId] = React.useState<string | null>(null);
   const [correctSession, setCorrectSession] = React.useState<AttendanceHistoryItem | null>(null);
@@ -55,8 +57,7 @@ export default function EmployeeAttendancePage() {
   });
 
   const handleClearFilters = () => {
-    setFrom('');
-    setTo('');
+    resetDateRange();
     setTimezone(DEFAULT_TIMEZONE);
     setStatus('ALL');
     setCorrectionStatus('ALL');
@@ -88,35 +89,15 @@ export default function EmployeeAttendancePage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="space-y-1">
-              <label htmlFor="att-from" className="text-xs font-medium text-slate-600">
-                From date
-              </label>
-              <Input
-                id="att-from"
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="att-to" className="text-xs font-medium text-slate-600">
-                To date
-              </label>
-              <Input
-                id="att-to"
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
+            <DateRangeFilterInputs
+              fromId="att-from"
+              toId="att-to"
+              from={from}
+              to={to}
+              error={dateRangeError}
+              onFromChange={handleFromChange}
+              onToChange={handleToChange}
+            />
 
             <div className="space-y-1">
               <label htmlFor="att-timezone" className="text-xs font-medium text-slate-600">

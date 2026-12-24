@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
 import { useTeamReport } from '@/hooks/use-attendance';
+import { useDateRangeFilter } from '@/hooks/use-date-range-filter';
 import { apiClient, ApiError } from '@/lib/api-client';
 import {
   DEFAULT_TIMEZONE,
@@ -15,23 +16,31 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DateRangeFilterInputs } from '@/components/attendance/date-range-filter-inputs';
 import {
   AttendanceStatusBadge,
   CorrectionStatusBadge,
 } from '@/components/attendance/status-badges';
 
 export default function ManagerReportsPage() {
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const pageSize = 20;
+  const resetPage = React.useCallback(() => setPage(1), []);
+  const {
+    from,
+    to,
+    dateRangeError,
+    isDateRangeValid,
+    handleFromChange,
+    handleToChange,
+    resetDateRange,
+  } = useDateRangeFilter(resetPage);
   const [timezone, setTimezone] = React.useState(DEFAULT_TIMEZONE);
   const [status, setStatus] = React.useState<AttendanceStatusFilter>('ALL');
   const [correctionStatus, setCorrectionStatus] = React.useState<CorrectionStatusFilter>('ALL');
   const [employeeId, setEmployeeId] = React.useState('');
-  const [page, setPage] = React.useState(1);
-  const pageSize = 20;
 
   const [isExporting, setIsExporting] = React.useState(false);
   const [exportError, setExportError] = React.useState<string | null>(null);
@@ -51,8 +60,7 @@ export default function ManagerReportsPage() {
   });
 
   const handleClearFilters = () => {
-    setFrom('');
-    setTo('');
+    resetDateRange();
     setTimezone(DEFAULT_TIMEZONE);
     setStatus('ALL');
     setCorrectionStatus('ALL');
@@ -61,7 +69,7 @@ export default function ManagerReportsPage() {
   };
 
   const handleExportCsv = async () => {
-    if (isExporting) return;
+    if (isExporting || !isDateRangeValid) return;
     setIsExporting(true);
     setExportError(null);
     setExportSuccess(null);
@@ -116,7 +124,7 @@ export default function ManagerReportsPage() {
           </div>
           <Button
             onClick={() => void handleExportCsv()}
-            disabled={isExporting || reportQuery.isError}
+            disabled={isExporting || reportQuery.isError || !isDateRangeValid}
             data-testid="btn-mgr-export-csv"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -126,35 +134,15 @@ export default function ManagerReportsPage() {
 
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="space-y-1">
-              <label htmlFor="mgr-rep-from" className="text-xs font-medium text-slate-600">
-                From date
-              </label>
-              <Input
-                id="mgr-rep-from"
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="mgr-rep-to" className="text-xs font-medium text-slate-600">
-                To date
-              </label>
-              <Input
-                id="mgr-rep-to"
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
+            <DateRangeFilterInputs
+              fromId="mgr-rep-from"
+              toId="mgr-rep-to"
+              from={from}
+              to={to}
+              error={dateRangeError}
+              onFromChange={handleFromChange}
+              onToChange={handleToChange}
+            />
 
             <div className="space-y-1">
               <label htmlFor="mgr-rep-tz" className="text-xs font-medium text-slate-600">
